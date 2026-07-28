@@ -1,8 +1,23 @@
-export default function Home() {
+import { PostCard } from '@/components/post-card';
+import { getAllPostMeta } from '@/lib/posts';
+
+export default async function Home() {
+  const posts = await getAllPostMeta();
+
   return (
     <>
       <h1 className="page-title">블로그</h1>
-      <p className="page-description">글 목록을 준비 중입니다.</p>
+      <p className="page-description">기록하고 정리한 글 {posts.length}개</p>
+
+      {posts.length === 0 ? (
+        <p className="empty-state">아직 발행된 글이 없습니다.</p>
+      ) : (
+        <ul className="post-list">
+          {posts.map((post) => (
+            <PostCard key={post.slug} post={post} />
+          ))}
+        </ul>
+      )}
     </>
   );
 }

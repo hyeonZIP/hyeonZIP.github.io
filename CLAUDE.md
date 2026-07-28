@@ -73,6 +73,14 @@ fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에�
 frontmatter 필드명은 에디터(`/write`)의 발행 로직과 정확히 일치해야 한다 —
 한쪽만 바꾸면 발행된 글이 목록에서 사라진다.
 
+포스트 로딩은 `lib/posts.ts` 가 단일 진입점이다 (`getAllPostMeta` / `getAllPostSlugs` / `getPostBySlug` / `formatPostDate`).
+`node:fs` 를 쓰므로 **서버 전용** — 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다. 필요한 값은 props 로 내려줄 것.
+
+frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드로 문자열/배열/숫자를 걸러내고,
+빈 `series` 는 `null` 로, `gray-matter` 가 `Date` 로 파싱해버린 `date` 는 `YYYY-MM-DD` 문자열로 되돌린다.
+날짜 표기(`formatPostDate`)는 `toLocaleDateString` 대신 문자열 파싱으로 만든다 —
+빌드 머신과 브라우저의 타임존/로케일이 달라 hydration mismatch 가 나기 때문.
+
 ## npm audit
 
 eslint/postcss 툴체인의 dev-only transitive 취약점이 보고된다.
