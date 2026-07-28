@@ -526,9 +526,12 @@ a.tag-chip--counted[data-selected='true'] .tag-chip__count {
   word-break: keep-all;
 }
 
-.post-card__date {
-  display: block;
-  margin-top: var(--space-3);
+.post-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
@@ -646,6 +649,62 @@ a.tag-chip--counted[data-selected='true'] .tag-chip__count {
 
 a.series-box__name:hover {
   color: var(--color-accent);
+}
+
+/* ── 조회수·좋아요 (Supabase) ─────────────────────────────── */
+
+/* Supabase 가 미설정이거나 호출이 실패하면 이 블록 자체가 렌더되지 않는다. */
+.post-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.post-stats__count {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.post-stats__like {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.post-stats__like:hover:enabled {
+  border-color: var(--color-accent);
+  background: var(--color-surface-hover);
+}
+
+.post-stats__like[data-liked='true'] {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.post-stats__like[data-liked='true'] .post-stats__count {
+  color: var(--color-danger);
+}
+
+.post-stats__like:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 /* ── 댓글 (Giscus) ────────────────────────────────────────── */

@@ -156,6 +156,24 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 - **`usePathname()` 을 effect 의존성에 둔다.** 매핑이 `pathname` 이라 클라이언트 내비게이션으로 다른 글에 가면
   위젯을 다시 만들어야 한다. cleanup 에서 `container.replaceChildren()` 로 이전 iframe 을 지운다.
 
+## 조회수·좋아요 (Supabase)
+
+서버가 없으므로 브라우저가 Supabase REST/RPC 를 직접 호출한다. 설정·요청 규칙은 **`lib/supabase.ts` 단일 출처**
+(`SUPABASE_CONFIG` / `isSupabaseConfigured` / `requestStats` / `incrementView` / `toggleLike` / `formatCount`).
+
+- **이 모듈의 함수는 throw 하지 않는다.** 미설정·네트워크·권한 오류는 전부 `null` 이고 UI 는 카운트만 숨긴다.
+  단 **'실패(null)' 와 '아직 기록 없음(0)' 은 구분**해야 한다 — 실패를 0 으로 보여주면 오프라인에서 조회수가 0 으로 보인다.
+- 목록 카드가 각자 `requestStats(slug)` 를 불러도 요청은 1건이다(`queueMicrotask` 로 같은 커밋의 slug 를 모아 `in.(...)`).
+  카드마다 개별 요청을 넣지 말 것.
+- **쓰기는 RLS 로 막고 증감은 `security definer` RPC 두 개(`increment_view`/`toggle_like`)로만** 한다.
+  테이블·정책·함수 SQL 은 README 의 '조회수·좋아요 (Supabase)' 절이 단일 출처다(코드에서 자동화 불가한 수동 1회 설정).
+- 좋아요의 브라우저당 1회 제한은 로그인이 없어 **localStorage 로만** 만든다 — 키·읽기·쓰기는 `lib/post-likes.ts`.
+  **서버 카운트가 실제로 바뀐 뒤에만** 기록한다(실패 시 상태를 되돌릴 필요가 없다).
+- 상세의 조회수 +1 은 `components/post-stats-bar.tsx` 가 마운트될 때다. 모듈 스코프 `Set` 으로 이미 센 slug 를 기억해
+  StrictMode 의 이중 effect·클라이언트 내비게이션 왕복으로 중복 집계되지 않게 한다.
+- 목록 카드의 조회수는 `components/post-views.tsx`. `post-card.tsx` 는 태그/시리즈 뷰에서 클라이언트 렌더되므로
+  여기에 서버 전용 모듈을 끌어들이면 안 된다는 제약이 그대로 적용된다.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고

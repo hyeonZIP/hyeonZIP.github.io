@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import { Comments } from '@/components/comments';
 import { MarkdownContent } from '@/components/markdown-content';
+import { PostStatsBar } from '@/components/post-stats-bar';
 import { SeriesBox } from '@/components/series-box';
 import { TagChips } from '@/components/tag-chips';
 import { renderMarkdown } from '@/lib/markdown';
@@ -49,6 +50,9 @@ export default async function PostPage({ params }: PageProps) {
         {series && <SeriesBox navigation={series} />}
 
         <MarkdownContent html={renderMarkdown(post.content)} />
+
+        {/* 조회수 +1 은 이 컴포넌트가 마운트될 때 클라이언트에서 일어난다. */}
+        <PostStatsBar slug={slug} />
       </article>
 
       <Comments />

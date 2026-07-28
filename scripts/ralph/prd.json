@@ -196,8 +196,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 12,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "설정·요청은 lib/supabase.ts 단일 출처(SUPABASE_CONFIG{url,anonKey} + isSupabaseConfigured/requestStats/incrementView/toggleLike/formatCount). 미설정이면 요청을 아예 보내지 않고 카운트 UI 만 숨긴다(giscus 와 같은 '미설정 우선' 설계). **fetchStats 는 실패(null)와 기록 없음(빈 Map)을 구분한다** — 실패를 0 으로 접으면 오프라인에서 '조회 0' 이 진짜 값처럼 보인다(CDP 검증에서 잡았다). 목록 카드는 각자 requestStats(slug) 를 부르지만 queueMicrotask 배치로 `slug=in.(...)` 요청 1건이 된다. 쓰기는 RLS 로 막고 증감은 security definer RPC 두 개(increment_view/toggle_like)로만 — 테이블·정책·함수 SQL 은 README '조회수·좋아요 (Supabase)' 절이 단일 출처이고, docker postgres:16-alpine 에 그대로 적용해 RPC 동작(0 하한 포함)과 `set role anon` 의 insert/update/delete permission denied 까지 확인했다. 좋아요의 브라우저당 1회 제한은 localStorage(lib/post-likes.ts, 'hyeonzip-likes')이며 서버 카운트가 바뀐 뒤에만 기록한다. 상세 조회수 +1 은 components/post-stats-bar.tsx 마운트 시 1회(모듈 스코프 Set 으로 StrictMode 이중 effect·클라이언트 내비게이션 중복 방지), 카드 조회수는 components/post-views.tsx. 검증: 스텁 값으로 빌드 후 Page.addScriptToEvaluateOnNewDocument 로 fetch 를 가로채 19항목(RPC 1회·좋아요 토글·새로고침 복원·배치 요청·태그 뷰·reject/500 graceful·헤더·375px) 전부 확인하고, 값을 다시 비운 커밋 상태에서 supabase 요청 0건·카운트 미렌더를 재확인했다."
     },
     {
       "id": "US-013",

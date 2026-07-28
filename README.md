@@ -64,6 +64,81 @@ npm run build      # 정적 빌드 → out/
 
 값은 공개 식별자라 저장소에 그대로 커밋해도 된다(비밀이 아니다).
 
+## 조회수·좋아요 (Supabase)
+
+포스트 상세의 조회수/좋아요와 목록 카드의 조회수는 [Supabase](https://supabase.com) 에 저장된다.
+서버가 없으므로 브라우저가 REST/RPC 를 직접 호출한다 — 그래서 **테이블 쓰기는 RLS 로 막고
+증감은 `security definer` RPC 두 개로만** 한다(anon key 로는 임의의 값을 쓸 수 없다).
+
+설정값은 `lib/supabase.ts` 의 `SUPABASE_CONFIG` 한 곳에만 있다. **비어 있으면 요청을 아예 보내지 않고
+카운트 UI 만 숨긴다** — 나머지 기능은 그대로 동작하므로 설정 없이 배포해도 화면이 깨지지 않는다.
+
+### 설정 절차
+
+1. [supabase.com](https://supabase.com) 에서 프로젝트 생성
+2. **SQL Editor** 에서 아래 SQL 실행
+3. **Project Settings → API** 의 **Project URL** 과 **anon public** 키를
+   `lib/supabase.ts` 의 `SUPABASE_CONFIG` 에 붙여넣고 커밋
+   (anon key 는 브라우저에 노출되는 공개 값이다. 위 RLS 가 켜져 있어야 안전하다)
+
+```sql
+-- 글 하나당 한 줄. slug 는 content/posts/{slug}.md 의 파일명이다.
+create table if not exists public.post_stats (
+  slug text primary key,
+  views integer not null default 0,
+  likes integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.post_stats enable row level security;
+
+-- 읽기만 허용한다. insert/update/delete 정책이 없으므로 anon 키로는 쓸 수 없다.
+drop policy if exists "post_stats read" on public.post_stats;
+create policy "post_stats read" on public.post_stats for select using (true);
+
+-- 조회수 +1. 행이 없으면 만든다.
+create or replace function public.increment_view(post_slug text)
+returns public.post_stats
+language plpgsql
+security definer          -- RLS 를 우회하는 유일한 경로
+set search_path = public
+as $$
+declare result public.post_stats;
+begin
+  insert into public.post_stats as s (slug, views) values (post_slug, 1)
+  on conflict (slug) do update set views = s.views + 1, updated_at = now()
+  returning * into result;
+  return result;
+end;
+$$;
+
+-- 좋아요 추가(liked = true) / 취소(liked = false). 음수로는 내려가지 않는다.
+create or replace function public.toggle_like(post_slug text, liked boolean)
+returns public.post_stats
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare result public.post_stats;
+begin
+  insert into public.post_stats as s (slug, likes) values (post_slug, case when liked then 1 else 0 end)
+  on conflict (slug) do update
+    set likes = greatest(0, s.likes + case when liked then 1 else -1 end),
+        updated_at = now()
+  returning * into result;
+  return result;
+end;
+$$;
+
+-- 읽기 권한과 RPC 실행 권한만 준다(Supabase 기본 권한에 의존하지 않도록 명시).
+grant select on public.post_stats to anon, authenticated;
+grant execute on function public.increment_view(text) to anon, authenticated;
+grant execute on function public.toggle_like(text, boolean) to anon, authenticated;
+```
+
+로그인이 없으므로 **좋아요의 브라우저당 1회 제한은 localStorage**(`hyeonzip-likes`) 로만 만든다.
+브라우저를 바꾸거나 저장소를 비우면 다시 누를 수 있다 — 정확한 집계가 아니라 가벼운 반응 지표다.
+
 ## 배포
 
 `main` 브랜치에 push 하면 `.github/workflows/deploy.yml` 이 typecheck → lint → build 후
