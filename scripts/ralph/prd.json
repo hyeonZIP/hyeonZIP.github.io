@@ -1,0 +1,233 @@
+{
+  "project": "hyeonZIP.github.io",
+  "branchName": "ralph/personal-blog",
+  "description": "GitHub Pages 기반 개인 블로그 - Next.js static export, Velog 스타일 마크다운 에디터(GitHub API 발행), Tag/Series 분류, Obsidian+Toss 디자인(다크모드 기본), Giscus 댓글, Supabase 조회수/좋아요, 포트폴리오 탭. 상세 요구사항: tasks/prd-personal-blog.md",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Next.js 프로젝트 스캐폴딩 + GitHub Pages 배포 파이프라인",
+      "description": "As a developer, I need a Next.js static-export project that auto-deploys to GitHub Pages so that all later features ship automatically.",
+      "acceptanceCriteria": [
+        "Next.js(App Router, TypeScript) 프로젝트가 저장소 루트에 생성되고 next.config에 output: 'export' 설정",
+        ".github/workflows/deploy.yml: main push 시 빌드 후 actions/deploy-pages로 GitHub Pages 배포",
+        "content/posts/, content/portfolio/ 디렉토리와 샘플 마크다운 파일 각 1개 존재 (frontmatter 포함: 포스트는 title/date/description/tags/series/seriesOrder, 포트폴리오는 title/summary/techStack/period)",
+        "npm run build 성공 및 out/ 디렉토리 생성",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Next 15 + React 19, App Router. lint 스크립트는 next lint 대신 eslint . 사용. GitHub Pages Settings > Source 를 'GitHub Actions' 로 바꾸는 수동 1회 설정 필요 (README 문서화)."
+    },
+    {
+      "id": "US-002",
+      "title": "전역 레이아웃(블로그/포트폴리오 탭) + 다크/라이트 테마 토글",
+      "description": "As a visitor, I want top navigation with blog/portfolio tabs and a theme toggle so that I can navigate and choose my preferred theme.",
+      "acceptanceCriteria": [
+        "상단 헤더: 로고(hyeonZIP), '블로그'/'포트폴리오' 탭 링크, 테마 토글 버튼",
+        "현재 활성 탭이 시각적으로 구분됨",
+        "기본 테마는 다크모드, 토글 시 라이트모드 전환, 선택이 localStorage에 저장되어 재방문 시 유지",
+        "색상/간격은 CSS 변수 디자인 토큰으로 정의 (다크 배경 #1e1e2e 계열, 포인트 컬러 Toss 블루 #3182f6 계열)",
+        "head 인라인 스크립트로 hydration 전에 data-theme 적용되어 새로고침 시 테마 깜빡임 없음",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "마크다운 렌더링 파이프라인 + macOS 스타일 코드블럭",
+      "description": "As a visitor, I want post content rendered from markdown with macOS-window-styled code blocks so that posts are pleasant to read.",
+      "acceptanceCriteria": [
+        "GFM(표, 체크리스트, 취소선) 지원 마크다운 → HTML 렌더링 컴포넌트 구현 (서버/클라이언트 양쪽에서 재사용 가능한 구조)",
+        "코드블럭 문법 하이라이팅 적용, 다크/라이트 테마 모두 대응",
+        "코드블럭 상단에 macOS 신호등 버튼 3개(빨강/노랑/초록) + 언어 라벨 타이틀바 표시",
+        "코드블럭에 복사 버튼: 클릭 시 클립보드 복사 및 '복사됨' 피드백 표시",
+        "샘플 포스트를 렌더링하는 데모 경로 또는 테스트로 확인 가능",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "포스트 목록 페이지",
+      "description": "As a visitor, I want to browse all posts newest-first in the blog tab so that I can find recent writing.",
+      "acceptanceCriteria": [
+        "content/posts/*.md frontmatter를 빌드 타임에 읽어 목록 생성",
+        "포스트 카드에 제목, description, 날짜, 태그 칩 표시",
+        "date 기준 최신순 정렬",
+        "카드 클릭 시 /posts/[slug] 상세로 이동",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "포스트 상세 페이지 + 시리즈 내비게이션",
+      "description": "As a visitor, I want to read a full post with its tags and series navigation so that I can follow related content.",
+      "acceptanceCriteria": [
+        "/posts/[slug] 경로가 generateStaticParams로 모든 포스트에 대해 정적 생성됨",
+        "제목, 날짜, 태그 칩, 본문(US-003 렌더러) 표시",
+        "시리즈 소속 글이면 시리즈 박스 표시: 시리즈명, 순번(예: 3/5), seriesOrder 기준 이전/다음 글 링크",
+        "태그 칩 클릭 시 해당 태그 필터 페이지로 이동",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "태그 전체 보기 + 태그 필터링",
+      "description": "As a visitor, I want to see all tags and filter posts by a selected tag so that I can explore by topic.",
+      "acceptanceCriteria": [
+        "블로그 탭 내 태그 뷰에서 전체 태그를 사용 횟수와 함께 칩으로 표시",
+        "태그 선택 시 해당 태그의 포스트만 아래 목록에 필터링 표시",
+        "선택된 태그 시각적 강조, 재클릭 시 선택 해제",
+        "필터 상태가 URL(쿼리 파라미터)에 반영되어 새로고침 시 유지 (static export 호환 방식)",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "시리즈별 포스트 보기",
+      "description": "As a visitor, I want to browse posts grouped by series so that I can read a series in order.",
+      "acceptanceCriteria": [
+        "블로그 탭 내 시리즈 뷰: 시리즈명, 포함 글 개수, 최근 업데이트일 표시",
+        "시리즈 선택 시 해당 시리즈 포스트가 seriesOrder 오름차순으로 나열됨",
+        "시리즈 미소속 글은 시리즈 뷰에 나타나지 않음",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "분할 화면 마크다운 에디터 (/write)",
+      "description": "As the blog owner, I want a Velog-style split editor (markdown left, live preview right) so that I can write posts in the browser.",
+      "acceptanceCriteria": [
+        "/write 페이지: 좌측 마크다운 입력, 우측 실시간 프리뷰 분할 레이아웃",
+        "프리뷰는 포스트 상세와 동일한 렌더러(US-003) 사용",
+        "제목, 설명, 시리즈명, 시리즈 순번 입력 필드 제공",
+        "작성 내용이 localStorage에 자동 임시저장되어 새로고침 후에도 유지",
+        "좁은 화면(모바일)에서는 작성/프리뷰 탭 전환 방식으로 동작",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "태그 입력 자동완성",
+      "description": "As the blog owner, I want existing tags auto-suggested while typing so that I reuse tags instead of creating duplicates.",
+      "acceptanceCriteria": [
+        "빌드 타임에 전체 태그 인덱스(태그명+사용 횟수) JSON 생성, 에디터에서 로드",
+        "태그 입력 시 기존 태그가 부분 매칭 드롭다운으로 자동완성 제안됨",
+        "입력 필드 아래에 기존 태그가 사용 횟수순 키워드 칩으로 상시 표시되고 클릭하면 태그로 추가됨",
+        "추가된 태그는 칩으로 표시, X로 제거 가능, 중복 추가 방지",
+        "기존에 없는 새 태그도 Enter로 추가 가능",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "GitHub API 발행",
+      "description": "As the blog owner, I want the publish button to commit the post to the GitHub repo via API so that the site redeploys automatically.",
+      "acceptanceCriteria": [
+        "PAT 입력 UI 제공, 토큰은 localStorage에 저장되어 재입력 불필요",
+        "발행 시 frontmatter(title/date/description/tags/series/seriesOrder) 자동 생성 후 GitHub Contents API(PUT /repos/{owner}/{repo}/contents/{path})로 content/posts/{slug}.md 커밋",
+        "slug는 제목 기반 자동 생성(공백→하이픈, 한글 허용)하되 수동 수정 가능",
+        "동일 slug 파일 존재 시 덮어쓰기 확인 후 진행(기존 글 수정, 기존 파일 sha 사용)",
+        "발행 성공/실패 피드백 표시, 토큰 무효 시 명확한 에러 메시지",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Giscus 댓글 연동",
+      "description": "As a visitor, I want to comment on posts with my GitHub account so that I can discuss the content.",
+      "acceptanceCriteria": [
+        "포스트 상세 페이지 하단에 Giscus 위젯 표시 (pathname 매핑)",
+        "사이트 테마 전환 시 Giscus 테마도 다크/라이트 동기화",
+        "Giscus 설정값(repo, repoId, category 등)은 설정 파일 한 곳에서 관리",
+        "저장소 Discussions 활성화 + giscus 앱 설치 절차를 README 또는 docs에 문서화",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Supabase 조회수/좋아요",
+      "description": "As a visitor, I want to see view counts and like posts so that popular content is visible.",
+      "acceptanceCriteria": [
+        "Supabase 세팅 SQL 문서화: post_stats(slug pk, views, likes) 테이블 + increment_view/toggle_like RPC, RLS로 RPC 외 쓰기 차단",
+        "포스트 상세 진입 시 조회수 1 증가(클라이언트 RPC 호출), 상세에 조회수/좋아요 수 표시",
+        "포스트 목록 카드에 조회수 표시",
+        "좋아요 클릭 시 +1, 재클릭 시 취소(-1), localStorage로 브라우저당 1회 제한",
+        "Supabase 연결 실패/미설정 시에도 페이지 나머지 기능 정상 동작(카운트만 숨김)",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "포트폴리오 카드 목록",
+      "description": "As a visitor, I want to browse projects as a card grid in the portfolio tab so that I can see the owner's work at a glance.",
+      "acceptanceCriteria": [
+        "content/portfolio/*.md frontmatter(title, summary, techStack, period, thumbnail, links)를 읽어 카드 그리드 렌더링",
+        "카드에 썸네일(없으면 플레이스홀더), 제목, 한 줄 요약, 기술 스택 칩 표시",
+        "카드 클릭 시 /portfolio/[slug] 상세로 이동",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "포트폴리오 상세 페이지",
+      "description": "As a visitor, I want a project detail page with description, tech stack, and links so that I can learn about each project.",
+      "acceptanceCriteria": [
+        "/portfolio/[slug] 경로가 generateStaticParams로 정적 생성됨",
+        "본문은 마크다운 렌더러(US-003) 재사용",
+        "상단에 제목, 기간, 기술 스택 칩, 외부 링크(GitHub/데모) 버튼 표시",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
