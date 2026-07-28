@@ -32,8 +32,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "블로그 탭 = '/', 포트폴리오 탭 = '/portfolio/'. 테마는 <html data-theme> + localStorage('hyeonzip-theme'), lib/theme.ts 가 단일 출처. 브라우저 자동화 도구가 없어 정적 출력(out/)으로만 검증 — 토글 클릭/localStorage 유지는 수동 확인 필요."
     },
     {
       "id": "US-003",

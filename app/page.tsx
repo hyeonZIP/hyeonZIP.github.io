@@ -1,8 +1,8 @@
 export default function Home() {
   return (
-    <main>
-      <h1>hyeonZIP</h1>
-      <p>블로그와 포트폴리오를 준비 중입니다.</p>
-    </main>
+    <>
+      <h1 className="page-title">블로그</h1>
+      <p className="page-description">글 목록을 준비 중입니다.</p>
+    </>
   );
 }

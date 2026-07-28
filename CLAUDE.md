@@ -27,6 +27,25 @@ npm run typecheck && npm run lint && npm run build
 `npm run lint` 는 `eslint .` 다 (`next lint` 는 Next 16 에서 제거되어 쓰지 않는다).
 `next-env.d.ts` 는 빌드가 생성하는 파일이라 gitignore + eslint ignore 양쪽에 들어가 있다.
 
+## 스타일 & 테마
+
+스타일은 CSS-in-JS/Tailwind 없이 **`app/globals.css` 한 파일의 CSS 변수 + BEM 유사 클래스**로 관리한다.
+새 UI 를 만들 때 색상·간격을 하드코딩하지 말고 `--color-*`, `--space-*`, `--radius-*` 토큰을 쓸 것.
+
+테마는 `<html data-theme="dark|light">` 로 스위칭한다. 라이트 값은 `[data-theme='light']` 블록에만 있고
+`:root` 에는 다크 값이 들어 있다 (속성이 아직 없어도 다크로 그려진다).
+
+- `lib/theme.ts` — `THEME_STORAGE_KEY` / `DEFAULT_THEME` 단일 출처
+- `components/theme-script.tsx` — `<head>` 인라인 스크립트. hydration 전에 `data-theme` 을 확정해 깜빡임을 막는다
+- `components/theme-toggle.tsx` — 클릭 시 `data-theme` 갱신 + localStorage 저장
+
+`app/layout.tsx` 의 `<html>` 에는 `suppressHydrationWarning` 이 필요하다 (인라인 스크립트가 속성을 바꾸므로).
+**테마 의존 아이콘/그래픽은 React state 로 분기하지 말고 CSS `[data-theme='...']` 셀렉터로 분기할 것** —
+state 는 hydration 이후에나 맞춰져서 첫 페인트에 깜빡인다.
+
+공용 컴포넌트는 루트 `components/`, 유틸은 루트 `lib/` 에 두고 `@/` 별칭으로 임포트한다
+(`app/` 하위에 두면 라우트로 오인되기 쉽다).
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고
