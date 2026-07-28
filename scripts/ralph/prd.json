@@ -146,8 +146,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 9,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "태그 인덱스는 별도 JSON 파일 없이 `/write` 서버 페이지가 `getAllTags()` 결과({tag,count} 사용 횟수순)를 props 로 내려준다 — static export 에서 props 는 빌드 타임에 계산돼 페이지 payload 에 JSON 으로 박히므로(out/write/index.html 에서 확인) 결과가 같고 동기화 어긋남이 없다. UI 는 components/tag-input.tsx(선택 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩) 이고, 표기·중복·매칭 규칙은 fs 비의존 lib/tags.ts 단일 출처(normalizeTag/isSameTag/addTag/removeTag/suggestTags). 드롭다운은 <datalist> 가 아니라 직접 그렸다(브라우저별 매칭 차이 + 사용 횟수 표시). 하이라이트가 없을 때 Enter 는 입력값 그대로 추가한다 — 부분 매칭 후보가 새 태그 입력을 가로채지 않게 하는 핵심(NO_ACTIVE=-1). addTag 가 대소문자만 다른 입력을 기존 표기로 흡수한다(css → CSS). PostDraft 에 tags: string[] 추가 + parseDraft 정규화. headless Chrome + CDP 로 12항목 검증(부분 매칭 'ss'→CSS, ArrowDown+Enter, 새 태그 Enter, 중복·빈 값 차단, 칩 클릭 추가/disabled, 드롭다운 클릭, X 제거, 새로고침 복원, 비우기, 375px 오버플로 0)."
     },
     {
       "id": "US-010",

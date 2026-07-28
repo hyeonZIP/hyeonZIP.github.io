@@ -3,9 +3,13 @@
  * 키/스키마의 단일 출처 — 저장 형식을 바꾸면 여기만 고친다.
  */
 
+import { addTag } from '@/lib/tags';
+
 export type PostDraft = {
   title: string;
   description: string;
+  /** 태그 목록. 표기·중복 규칙은 `lib/tags.ts` 의 `addTag` 가 단일 출처다. */
+  tags: string[];
   series: string;
   /**
    * 시리즈 순번. 입력 도중 빈 값이 될 수 있어 **문자열**로 둔다
@@ -21,6 +25,7 @@ export const DRAFT_STORAGE_KEY = 'hyeonzip-draft';
 export const EMPTY_DRAFT: PostDraft = {
   title: '',
   description: '',
+  tags: [],
   series: '',
   seriesOrder: '',
   content: '',
@@ -28,6 +33,15 @@ export const EMPTY_DRAFT: PostDraft = {
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+/** 저장본의 태그 배열을 정규화한다(문자열 아닌 항목·빈 값·중복 제거). */
+function asTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.reduce<string[]>(
+    (tags, entry) => (typeof entry === 'string' ? addTag(tags, entry) : tags),
+    [],
+  );
 }
 
 /** 저장된 JSON 문자열을 draft 로 정규화한다. 형식이 깨졌으면 null. */
@@ -47,6 +61,7 @@ export function parseDraft(raw: string | null): PostDraft | null {
   return {
     title: asString(record.title),
     description: asString(record.description),
+    tags: asTags(record.tags),
     series: asString(record.series),
     seriesOrder: asString(record.seriesOrder),
     content: asString(record.content),

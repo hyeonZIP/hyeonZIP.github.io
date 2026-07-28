@@ -421,6 +421,54 @@ a.tag-chip--counted[data-selected='true'] .tag-chip__count {
   opacity: 0.8;
 }
 
+/* 버튼으로 만든 칩(에디터 태그 추가). 링크 칩과 같은 모양이어야 해서 브라우저 기본값을 지운다. */
+.tag-chip--button {
+  border: 1px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tag-chip--button:hover:not(:disabled) {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+/* 이미 추가된 태그. 배경을 바꾸지 않고 흐리게만 해 칩 대비를 유지한다. */
+.tag-chip--button[data-added='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 제거 가능한 칩. × 버튼이 칩 안에 들어간다. */
+.tag-chip--removable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tag-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25em;
+  height: 1.25em;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 1em;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity var(--transition-fast);
+}
+
+.tag-chip__remove:hover {
+  opacity: 1;
+}
+
 /* ── 포스트 목록 ──────────────────────────────────────────── */
 
 .post-list {
@@ -1017,6 +1065,73 @@ a.series-box__name:hover {
 
 .editor__field--order {
   flex: 0 0 120px;
+}
+
+/* 태그 입력: 선택된 칩 / 자동완성 드롭다운이 달린 필드 / 기존 태그 키워드 칩. */
+.tag-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tag-input__selected {
+  margin: 0;
+}
+
+/* 드롭다운의 기준 요소. .editor__field 가 flex: 1 이라 래퍼에도 같은 값이 필요하다. */
+.tag-input__field {
+  position: relative;
+  display: flex;
+}
+
+.tag-input__suggestions {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 15rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-md);
+  list-style: none;
+}
+
+.tag-input__suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+/* 키보드(ArrowUp/Down)와 마우스 hover 가 같은 상태를 쓴다 — hover 규칙을 따로 두지 않는다. */
+.tag-input__suggestion[data-active='true'] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.tag-input__suggestion-name {
+  font-weight: 600;
+}
+
+.tag-input__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* .tag-cloud 는 태그 뷰용 상단 여백을 갖고 있다 — 에디터에서는 .tag-input 의 gap 이 대신한다. */
+.tag-input__known {
+  margin: 0;
 }
 
 .editor__toolbar {

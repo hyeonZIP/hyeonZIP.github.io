@@ -96,7 +96,9 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 ## 에디터 (/write)
 
 분할 화면 마크다운 에디터. 상태·임시저장은 전부 클라이언트(`components/post-editor.tsx`)에 있고,
-서버 페이지(`app/write/page.tsx`)는 빌드 타임에 아는 값(기존 시리즈명 → `<datalist>`)만 props 로 내려준다.
+서버 페이지(`app/write/page.tsx`)는 빌드 타임에 아는 값(기존 시리즈명, 태그 인덱스)만 props 로 내려준다.
+**자동완성 후보를 위해 JSON 파일을 따로 만들지 말 것** — static export 에서 props 는 빌드 타임에 계산돼
+페이지 payload 에 JSON 으로 박히므로 결과가 같고, 파일을 두면 `lib/posts.ts` 와 동기화가 어긋난다.
 
 - **임시저장 키·스키마는 `lib/editor-draft.ts` 단일 출처**(`DRAFT_STORAGE_KEY`/`PostDraft`/`readDraft`/`writeDraft`/`clearDraft`).
   `PostDraft` 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
@@ -108,6 +110,13 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
   두 패널 모두 DOM 에 남아 넓은 화면에서는 탭 state 가 아무 영향이 없다.
 - `.editor` 는 본문 폭(`--content-width`)보다 넓어야 해서 `--wide-width` + 음수 `margin-inline` 으로 부모를 벗어난다.
   같은 게 필요한 화면은 이 패턴을 재사용할 것.
+
+태그 입력은 `components/tag-input.tsx` 다(선택된 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩).
+컴포넌트는 표시와 키 입력만 맡고 **표기·중복·매칭 규칙은 `lib/tags.ts`** 에 있다
+(`normalizeTag` / `isSameTag` / `addTag` / `removeTag` / `suggestTags`). 태그를 다루는 새 UI 는 이 함수들을 쓸 것 —
+`addTag` 가 대소문자만 다른 입력을 기존 표기로 흡수시켜(`css` → `CSS`) 같은 태그가 표기별로 갈라지는 걸 막는다.
+드롭다운을 `<datalist>` 로 만들지 않은 이유는 브라우저마다 매칭 방식이 다르고 사용 횟수를 함께 보여줄 수 없기 때문이다.
+후보의 하이라이트가 없을 때 Enter 는 **입력값 그대로** 추가한다(부분 매칭 후보가 새 태그 입력을 가로채면 안 된다).
 
 ## 콘텐츠
 
@@ -124,7 +133,8 @@ frontmatter 필드명은 에디터(`/write`)의 발행 로직과 정확히 일�
 `getAllSeries()` 는 시리즈별 `{ series, count, updatedAt }` 을 최근 업데이트순으로 준다.
 
 클라이언트에서도 필요한 타입·표기 함수는 fs 의존이 없는 모듈에 두고 `lib/posts.ts` 가 재수출한다:
-`lib/post-meta.ts`(`PostMeta` / `formatPostDate`), `lib/tags.ts`(`TagCount` / `TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref`),
+`lib/post-meta.ts`(`PostMeta` / `formatPostDate`),
+`lib/tags.ts`(`TagCount` / `TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref` + 태그 조작 규칙 `normalizeTag`·`isSameTag`·`addTag`·`removeTag`·`suggestTags`),
 `lib/series.ts`(`SeriesSummary` / `SERIES_PATH` / `SERIES_QUERY_PARAM` / `seriesHref` / `bySeriesOrder` / `postsInSeries`).
 **클라이언트에서 렌더될 수 있는 컴포넌트는 `@/lib/posts` 가 아니라 이 모듈들에서 임포트할 것** —
 `components/post-card.tsx` 가 그 예다(태그 필터 뷰가 클라이언트에서 이 카드를 그린다).

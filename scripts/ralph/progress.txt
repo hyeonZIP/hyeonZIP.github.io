@@ -40,6 +40,12 @@ Started: Tue Jul 28 15:59:50 KST 2026
 - **필터 뷰가 클라이언트에서 정렬·필터까지 한다면 그 규칙도 fs 비의존 모듈에 있어야 한다.** 정렬 함수를 `lib/posts.ts` 에 두고 클라이언트가 임포트하면 node:fs 가 딸려온다. `bySeriesOrder`/`postsInSeries` 는 `lib/series.ts` 에 있고 **`lib/posts.ts` 가 그걸 임포트한다**(의존 방향이 서버→클라이언트 공용 모듈).
 - **활성 상태를 `usePathname()` 없이도 표시할 수 있으면 그렇게 할 것.** 페이지가 자기 이름을 아는 정적 네비(`components/blog-views-nav.tsx`)는 `current` prop 을 받아 **서버 컴포넌트로 남긴다** — 클라이언트 번들이 늘지 않는다. `site-header.tsx` 처럼 모든 경로를 커버해야 할 때만 `usePathname()`.
 - **블로그 탭 하위 경로를 추가하면 `components/site-header.tsx` 의 블로그 `match` 도 고쳐야 한다** (`/posts`, `/tags`, `/series`). 안 고치면 그 페이지에서 탭 강조가 사라진다.
+- **"빌드 타임에 JSON 인덱스 생성" 류 요구사항은 props 로 충족된다.** static export 에서 서버 컴포넌트 props 는 빌드 타임에 계산돼 페이지 payload 에 JSON 으로 박힌다(`out/write/index.html` 에서 `tagOptions\":[{\"tag\":...` 로 확인 가능). 별도 JSON 파일 + fetch 를 만들면 로더(`lib/posts.ts`)와 동기화가 어긋날 위험만 생긴다.
+- **도메인 규칙(표기·중복·매칭)은 컴포넌트가 아니라 fs 비의존 `lib/<name>.ts` 에 순수 함수로 둔다.** `lib/tags.ts` 의 `normalizeTag`/`isSameTag`/`addTag`/`removeTag`/`suggestTags` 가 그 예 — 에디터 UI 와 `lib/editor-draft.ts` 의 저장본 정규화가 같은 함수를 쓴다. 컴포넌트에 인라인하면 저장본 정규화가 규칙을 잃는다.
+- **CDP `Runtime.evaluate` 는 top-level `await` 를 못 쓴다.** `(async () => { ... })()` 로 감싸야 한다. 안 감싸면 조용히 실패해 "구현이 안 됐나?" 로 오판한다. 대기가 하나뿐이면 표현식 끝에 `new Promise(r => setTimeout(r, ms))` 를 두고 `awaitPromise: true` 로 받는 게 더 간단하다.
+- **CDP 검증은 시작할 때 `localStorage.clear()` + reload 로 상태를 씻을 것.** `--user-data-dir` 이 앞선 실행의 임시저장본을 물고 있으면 결과가 오염된다(추가된 태그가 후보에서 빠져 "자동완성이 안 된다"로 보인다).
+- **headless 창은 포커스가 없어 `el.focus()` 가 focus 이벤트를 안 쏜다.** focus 상태에 의존하는 UI(드롭다운 등)를 검증하려면 CDP `Emulation.setFocusEmulationEnabled {enabled:true}` 를 먼저 켤 것.
+- **`location.reload()` 를 evaluate 하면 실행 컨텍스트가 날아가 응답이 에러로 온다.** 결과를 기다리지 말고(`.catch(() => {})`) 별도 `setTimeout` 으로 로드를 기다린 뒤 헬퍼를 **다시 주입**해야 한다.
 - **인접한 JSX 표현식 사이에는 React 가 `<!-- -->` 를 넣는다.** `{a}/{b}` 는 HTML 에 `2<!-- -->/<!-- -->2` 로 나온다 — out/ 을 grep 할 때 정규식이 이걸 감안해야 한다(눈에는 `2/2` 로 보인다).
 
 ---
@@ -280,4 +286,48 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - 반복되는 하드코딩을 발견하면 토큰으로 올릴 것(`--font-mono` 는 `.markdown code`/`.codeblock__lang` 에 같은 스택이 두 번 적혀 있던 걸 합친 것이다).
   - `/demo/markdown` 은 이제 역할을 다했다(US-008 프리뷰 검증에 실제로 쓴 GFM 픽스처였다). 삭제해도 되지만 이번 스토리 범위 밖이라 남겨뒀다.
   - 다음은 US-009(태그 입력 자동완성). 태그 인덱스는 이미 `getAllTags()` 가 `{tag,count}` 를 사용 횟수순으로 준다 — 요구사항의 "빌드 타임 태그 인덱스"는 `/write` 서버 페이지에서 props 로 내려주면 별도 JSON 파일 없이 충족된다(시리즈 datalist 와 같은 방식). 태그는 `PostDraft` 에 아직 없으니 `lib/editor-draft.ts` 에 `tags: string[]` 을 추가하고 `parseDraft` 의 정규화도 같이 고칠 것.
+---
+
+## 2026-07-28 - US-009
+- `/write` 에디터에 태그 입력 자동완성을 붙였다. 선택된 태그 칩(X 제거) + 부분 매칭 자동완성 드롭다운 + 기존 태그를 사용 횟수순으로 상시 보여주는 키워드 칩 세 부분이다.
+- 구현 내용:
+  - `lib/tags.ts`: 태그 조작 규칙 5개 추가(전부 순수 함수, fs 비의존이라 클라이언트에서 임포트 가능)
+    - `normalizeTag(input)` — trim + 연속 공백 1칸으로. 빈 문자열이면 태그가 아니다
+    - `isSameTag(a,b)` — 대소문자 무시 비교. `CSS` 와 `css` 는 같은 태그
+    - `addTag(tags, input, known)` — 빈 값·중복 무시, `known` 에 대소문자만 다른 태그가 있으면 **기존 표기를 따른다**(`css` → `CSS`). 같은 주제의 태그가 표기별로 갈라지는 걸 막는다
+    - `removeTag(tags, tag)` / `suggestTags(query, options, selected, limit=8)` — 부분 매칭(대소문자 무시), 이미 추가된 태그 제외, `options` 의 사용 횟수순 유지
+  - `lib/editor-draft.ts`: `PostDraft.tags: string[]` 추가. `EMPTY_DRAFT.tags=[]`, `parseDraft` 는 새 `asTags()` 로 정규화(문자열 아닌 항목·빈 값·중복 제거 — `addTag` 를 reduce 로 돌려 규칙을 재사용한다)
+  - `components/tag-input.tsx`(신규, `'use client'`): 표시와 키 입력만 맡는다(규칙은 전부 `lib/tags.ts`)
+    - `NO_ACTIVE = -1` 이 기본 하이라이트다. **하이라이트가 없으면 Enter 는 입력값 그대로 추가** — 이게 없으면 `CSS-변수` 를 입력할 때 부분 매칭된 `CSS` 후보가 Enter 를 가로챈다(요구사항 "기존에 없는 새 태그도 Enter로 추가" 가 깨진다)
+    - ArrowDown/ArrowUp 순환 이동, Escape 로 입력 비우기. 입력이 바뀌면 하이라이트 초기화
+    - 후보는 `role="listbox"`/`role="option"` 의 `<li>` 이고 클릭은 `onMouseDown` + `preventDefault()` — 그래야 입력 필드가 blur 되지 않아 클릭이 산다. hover 는 `setActive` 로 키보드와 같은 상태를 쓴다
+    - 드롭다운 노출 조건은 `focused && suggestions.length > 0`
+    - 키워드 칩은 이미 추가된 태그를 `disabled` + `data-added` 로 표시(중복 방지를 UI 에서도 드러낸다). 판정은 `isSameTag` — 저장본이 대소문자만 다르게 담고 있을 수 있다
+  - `components/post-editor.tsx`: `tagOptions` prop + `updateTags` 콜백(태그는 change 이벤트가 아니라 다음 배열을 그대로 받는다) + `<TagInput>` 을 `.editor__meta` 안에
+  - `app/write/page.tsx`: `Promise.all([getAllSeries(), getAllTags()])` 로 태그 인덱스까지 내려준다
+  - `app/globals.css`: 칩 섹션에 `.tag-chip--button`(+`[data-added]`)/`.tag-chip--removable`/`.tag-chip__remove`, 에디터 섹션에 `.tag-input*`(드롭다운은 `position: absolute` + `z-index: 5` — 헤더 `z-index: 10` 아래)
+- 파일 변경: `components/tag-input.tsx`(신규), `lib/{tags.ts,editor-draft.ts}`, `components/post-editor.tsx`, `app/write/page.tsx`, `app/globals.css`, `CLAUDE.md`
+- 검증: `npm run typecheck` ✅ / `npm run lint` ✅(경고 0) / `npm run build` ✅ (14 페이지)
+  - `/write` First Load 197kB → 198kB(+1kB). 다른 라우트 103~108kB 그대로 — `lib/posts.ts` 누출 없음
+  - `out/write/index.html` 에 `tagOptions\":[{\"tag\":\"Next.js\",\"count\":3},...]` — **빌드 타임 태그 인덱스가 정적 payload 에 JSON 으로 들어있다**(별도 JSON 파일 불필요)
+  - headless Chrome + CDP 로 12항목 실제 검증(clean localStorage 에서 시작):
+    - 키워드 칩 6개가 사용 횟수순(Next.js 3, CSS 2, GitHub Pages 2, 마크다운 2, 다크모드 1, 회고 1) + '기존 태그' 라벨
+    - `ss` → 후보 `CSS` — **접두사가 아닌 부분 매칭**이 걸린 증거. `aria-expanded=true`. `next` → `Next.js`(대소문자 무시)
+    - `테스트태그`(후보 0개) + Enter → 추가되고 입력 비워짐 ✅
+    - `a` → 후보 `GitHub Pages`, ArrowDown 으로 `active=true`, 1개일 때 두 번 눌러도 순환 유지, Enter → 추가 ✅
+    - `css` + Enter → 칩이 `CSS` 로 들어감(기존 표기 흡수) ✅
+    - 중복: 추가된 `CSS` 는 후보에서 제외되고 `CSS` + Enter 해도 목록 불변. 공백만 입력한 Enter 도 무시 ✅
+    - 키워드 칩 `마크다운` 클릭 → 추가 + 그 칩이 `disabled`/`data-added='true'` 로 전환 ✅
+    - 드롭다운 후보 mousedown → 추가 ✅ / X 버튼 → 제거 + 키워드 칩 다시 활성화 ✅
+    - 새로고침: draft 에 `"tags":["테스트태그","GitHub Pages","마크다운","회고"]` 저장 → 복원 후 칩·제목·본문 그대로, 키워드 칩 added 표시도 복원 ✅
+    - '비우기' → 태그까지 비고 draft 의 tags 도 `[]` ✅
+    - 375px: `scrollWidth - clientWidth = 0`(오버플로 없음), 다크/라이트 스크린샷 확인(`/tmp/us009-tags-{dark,light,375}.png`)
+- **Learnings for future iterations:**
+  - **"빌드 타임에 JSON 인덱스 생성" 은 props 로 이미 충족된다.** static export 의 서버 컴포넌트 props 는 빌드 타임에 계산돼 페이지 payload 에 JSON 으로 박힌다 — `out/` 에서 직접 확인했다. 스크립트로 `public/tags.json` 을 만들면 파일과 `getAllTags()` 두 곳이 생겨 동기화가 어긋난다. **요구사항의 '어떻게'가 이미 아키텍처에 있는지 먼저 볼 것.**
+  - **자동완성에서 가장 중요한 결정은 "Enter 가 무엇을 추가하는가" 다.** 기본 하이라이트를 첫 후보(`active=0`)로 두면 부분 매칭 때문에 새 태그 입력이 통째로 막힌다(`CSS-변수` 입력 → `CSS` 가 들어간다). `NO_ACTIVE=-1` 로 두고 ArrowDown 을 눌러야 후보가 선택되게 하면 "기존 태그 재사용"과 "새 태그 추가"가 둘 다 산다. **두 요구사항이 같은 키를 쓸 때는 명시적 조작(방향키)을 한쪽에 배정할 것.**
+  - **드롭다운 옵션 클릭은 `onClick` 이 아니라 `onMouseDown` + `preventDefault()`.** `onClick` 이면 mousedown 단계에서 입력이 blur 돼 `focused=false` → 목록이 사라지고 클릭이 죽는다. 이건 '가끔 안 눌린다'로 보여서 원인 찾기가 어렵다.
+  - **CDP 검증 함정 3개를 이번에 다 밟았다**(Codebase Patterns 에 정리): ① `Runtime.evaluate` 에 top-level `await` 를 쓰면 조용히 실패한다 → `(async () => {...})()` 로 감쌀 것 ② `--user-data-dir` 이 앞선 실행의 localStorage 를 물고 있어 이미 추가된 태그가 후보에서 빠졌고 "자동완성이 안 된다"로 오판했다 → 시작 시 `localStorage.clear()` + reload ③ headless 창은 포커스가 없어 `el.focus()` 가 focus 이벤트를 안 쏜다 → `Emulation.setFocusEmulationEnabled`. **결과가 전부 빈 배열이면 앱보다 하네스를 먼저 의심할 것.**
+  - **저장본 정규화와 UI 가 같은 규칙 함수를 써야 한다.** `parseDraft` 의 `asTags` 가 `addTag` 를 reduce 로 돌린다 — 손으로 고친 localStorage 나 이전 스키마가 중복·빈 태그를 담고 있어도 UI 와 같은 규칙으로 걸러진다. 컴포넌트에 규칙을 인라인했으면 이쪽이 규칙을 잃었을 것이다.
+  - **칩 위에 얹는 상태 표시는 배경색을 바꾸지 말고 `opacity` 로.** 추가된 키워드 칩을 `opacity: 0.4` 로 흐리게만 했다(US-006 의 개수 배지와 같은 이유 — 칩 배경이 테마마다 달라 새 배경색은 대비가 무너진다).
+  - 다음은 US-010(GitHub API 발행). `PostDraft` 가 이제 발행에 필요한 필드를 전부 갖췄다(title/description/**tags**/series/seriesOrder/content). frontmatter 로 낼 때 `seriesOrder` 는 문자열 → 숫자, 빈 `series` 는 생략, `tags` 는 YAML 배열로 내야 한다. 필드명은 `lib/posts.ts` 의 로더 정규화와 정확히 맞춰야 한다(안 맞으면 발행된 글이 목록에서 사라진다). PAT 입력 UI 의 localStorage 키는 `lib/editor-draft.ts` 처럼 별도 모듈에 단일 출처로 둘 것.
 ---

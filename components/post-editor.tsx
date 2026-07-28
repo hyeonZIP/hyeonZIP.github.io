@@ -3,6 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 
 import { MarkdownPreview } from '@/components/markdown-preview';
+import { TagInput } from '@/components/tag-input';
 import {
   EMPTY_DRAFT,
   clearDraft,
@@ -10,6 +11,7 @@ import {
   writeDraft,
   type PostDraft,
 } from '@/lib/editor-draft';
+import type { TagCount } from '@/lib/tags';
 
 /** 좁은 화면에서 한 번에 보이는 쪽. 넓은 화면에서는 둘 다 보이므로 무시된다. */
 type Pane = 'write' | 'preview';
@@ -27,6 +29,8 @@ const SERIES_OPTIONS_ID = 'editor-series-options';
 type PostEditorProps = {
   /** 기존 시리즈명 (datalist 자동완성 후보). 빌드 타임에 서버가 내려준다. */
   seriesOptions: string[];
+  /** 기존 태그 인덱스(태그명 + 사용 횟수, 사용 횟수순). 빌드 타임에 서버가 내려준다. */
+  tagOptions: TagCount[];
 };
 
 /**
@@ -36,7 +40,7 @@ type PostEditorProps = {
  * 입력값은 localStorage 에 디바운스 저장되고, 좁은 화면에서는 CSS 로 한쪽만 보여준다
  * (탭 상태는 state 지만 넓은 화면 표시에는 영향을 주지 않는다).
  */
-export function PostEditor({ seriesOptions }: PostEditorProps) {
+export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
   const [draft, setDraft] = useState<PostDraft>(EMPTY_DRAFT);
   const [restored, setRestored] = useState(false);
   const [pane, setPane] = useState<Pane>('write');
@@ -63,6 +67,11 @@ export function PostEditor({ seriesOptions }: PostEditorProps) {
     },
     [],
   );
+
+  // 태그는 문자열 배열이라 change 이벤트가 아니라 다음 값을 그대로 받는다.
+  const updateTags = useCallback((tags: string[]) => {
+    setDraft((previous) => ({ ...previous, tags }));
+  }, []);
 
   const handleReset = useCallback(() => {
     if (!window.confirm('작성 중인 내용을 모두 지웁니다. 계속할까요?')) return;
@@ -117,6 +126,8 @@ export function PostEditor({ seriesOptions }: PostEditorProps) {
             aria-label="시리즈 순번"
           />
         </div>
+
+        <TagInput tags={draft.tags} options={tagOptions} onChange={updateTags} />
       </div>
 
       <div className="editor__toolbar">
