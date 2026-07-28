@@ -244,3 +244,40 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - `/demo/markdown` 은 여전히 남겨뒀다(US-008 에디터 프리뷰 검증용 GFM 픽스처).
   - 남은 스토리는 US-008~014. 다음은 US-008(분할 화면 마크다운 에디터 `/write`) 이고, 프리뷰는 이미 있는 `<MarkdownPreview source>` 를 그대로 쓰면 된다. 시리즈명/순번 입력 필드가 요구사항에 있으니 `getAllSeries()` 로 기존 시리즈를 자동완성 후보로 내려주는 것도 가능하다.
 ---
+
+## 2026-07-28 - US-008
+- `/write` 분할 화면 마크다운 에디터를 만들었다. 좌측 원문 / 우측 실시간 프리뷰, 메타 입력 4종, localStorage 자동 임시저장, 좁은 화면 탭 전환.
+- 구현 내용:
+  - `lib/editor-draft.ts`(신규, fs·React 비의존): `PostDraft`(title/description/series/seriesOrder/content), `DRAFT_STORAGE_KEY='hyeonzip-draft'`, `EMPTY_DRAFT`, `parseDraft`(타입 가드로 정규화) / `readDraft` / `writeDraft` / `clearDraft`. localStorage 접근은 `typeof window` 가드 + try/catch(사생활 보호 모드).
+  - `components/post-editor.tsx`(신규, `'use client'`): 상태·저장·탭이 전부 여기 있다.
+    - 첫 렌더는 `EMPTY_DRAFT`(서버 HTML 과 동일) → `useEffect` 로 저장본을 얹고 `restored=true`. **복원 전에는 저장 금지** — 빈 draft 가 저장본을 덮어쓴다.
+    - 저장은 400ms 디바운스(`setTimeout` + cleanup).
+    - 프리뷰 소스는 `useDeferredValue(draft.content)` — 키 입력마다 unified 파서를 돌리지 않는다.
+    - 시리즈 입력은 `<datalist>` 자동완성(서버가 내려준 기존 시리즈명).
+    - '비우기' 버튼(confirm 후 state + localStorage 초기화). 없으면 임시저장본을 지울 방법이 없다.
+  - `app/write/page.tsx`(신규): 서버 컴포넌트. `getAllSeries()` 로 시리즈명만 뽑아 props 로. `robots: { index: false }`(소유자용 도구).
+  - `components/site-header.tsx`: '글쓰기' pill 링크 추가(블로그/포트폴리오 탭과 성격이 달라 `site-nav` 밖에 뒀다).
+  - `app/globals.css`: `--wide-width`/`--font-mono` 토큰 추가(기존 mono 하드코딩 2곳도 토큰으로 치환), `.editor*` 전체, `.site-header__write`, 좁은 화면 헤더 여백 축소 media query.
+- 파일 변경: `lib/editor-draft.ts`(신규), `components/post-editor.tsx`(신규), `app/write/page.tsx`(신규), `components/site-header.tsx`, `app/globals.css`, `CLAUDE.md`
+- 검증: `npm run typecheck` ✅ / `npm run lint` ✅(경고 0) / `npm run build` ✅ (14 페이지)
+  - `/write` First Load 197kB — 마크다운 파서가 들어간 유일한 라우트다. 다른 라우트는 103~107kB 로 그대로(누출 없음).
+  - headless Chrome + CDP 실제 검증(React controlled input 이라 native value setter + `input` 이벤트로 입력):
+    - 1440px: `sideBySide=true`(원문/프리뷰 top 정렬 + 좌우 배치), `.editor` 폭 1376px = 뷰포트 - 64px
+    - 입력 → 프리뷰 즉시 갱신: `previewTags=[h2,table,ul,div]`, 코드블럭 언어 라벨 `ts`, 체크박스 1개 → **US-003 렌더러가 그대로 걸린 증거**
+    - `location.reload()` → 4개 필드 + 본문 전부 복원, `localStorage['hyeonzip-draft']` 내용 일치
+    - 500px/430px/375px: `tabsVisible=true`, 기본 '작성' 탭에서 `previewVisible=false` / '프리뷰' 탭 클릭 시 `sourceVisible=false` → 탭 전환 동작 확인
+    - '비우기' → 필드·본문·localStorage 모두 비고, 새로고침 후에도 빈 상태 유지
+    - 헤더 '글쓰기' 클릭 → `/write/` 이동 + `data-active="true"`, 블로그/포트폴리오 탭은 비활성(의도대로)
+    - 다크/라이트 스크린샷 확인(`/tmp/write-dark.png`, `/tmp/write-light.png`, `/tmp/write-375.png`)
+- **Learnings for future iterations:**
+  - **React controlled input 을 CDP 로 테스트하려면 `el.value = x` 로는 안 된다.** React 가 value setter 를 가로채서 onChange 가 안 걸린다. `Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el, v)` 후 `new Event('input',{bubbles:true})` 를 쏴야 한다(textarea 는 `HTMLTextAreaElement.prototype`). 앞으로 폼 검증은 이 방식으로.
+  - **CDP 타깃을 고를 때 `/json` 의 첫 항목을 쓰면 안 된다.** 확장 프로그램의 `background.html` 이 먼저 오는 경우가 있어 조용히 빈 결과가 나온다(모든 셀렉터 null → "구현이 안 됐나?" 로 오판). `type=='page'` 로 거른다.
+  - **테스트 픽스처의 개행을 조심할 것.** `.join('\\n')` 으로 만든 마크다운은 리터럴 백슬래시-n 이라 한 줄로 파싱돼 프리뷰에 h2 하나만 나왔다. 앱 버그로 착각하기 쉽다 — 스냅샷에 `sourceValue` 를 함께 찍어두면 바로 구분된다.
+  - **localStorage 복원은 '언제 읽느냐'와 '언제 쓰느냐' 두 군데 다 함정이 있다.** 첫 렌더에서 읽으면 hydration 이 깨지고, 복원 완료 전에 쓰면 빈 값이 저장본을 덮어쓴다. 테마(`ThemeScript`)처럼 깜빡임이 문제인 값은 head 인라인 스크립트, 에디터처럼 양이 많고 첫 페인트에 없어도 되는 값은 `useEffect` + `restored` 플래그 — **두 패턴을 상황에 맞게 고를 것.**
+  - **반응형 분기는 가능하면 state 가 아니라 CSS 로.** 탭 상태는 state 지만 표시 여부는 `@media` 가 결정해서, 넓은 화면에서는 탭을 눌러도 아무 일이 없다(둘 다 보임). `window.innerWidth` 를 state 로 들고 있었으면 리사이즈 리스너 + 첫 렌더 불일치를 떠안았을 것이다.
+  - **본문 폭보다 넓은 화면이 필요하면 레이아웃을 고치지 말고 그 페이지만 벗어나게 한다.** `.site-main` 이 뷰포트 가운데 정렬이라 `width: min(--wide-width, 100vw-2*--space-6)` + `margin-inline: calc((100% - width)/2)` 로 부모를 넘겨 가운데 정렬이 유지된다. layout.tsx 를 건드리지 않아 다른 페이지에 영향이 없다.
+  - **헤더에 항목을 하나 추가했더니 430px 에서 탭 글자가 두 줄로 깨졌다.** 새 네비 항목은 항상 좁은 화면 폭을 같이 확인할 것(`documentElement.scrollWidth - clientWidth` 로 오버플로 측정 가능). `white-space: nowrap` + ≤560px 여백 축소로 375px 까지 한 줄 유지.
+  - 반복되는 하드코딩을 발견하면 토큰으로 올릴 것(`--font-mono` 는 `.markdown code`/`.codeblock__lang` 에 같은 스택이 두 번 적혀 있던 걸 합친 것이다).
+  - `/demo/markdown` 은 이제 역할을 다했다(US-008 프리뷰 검증에 실제로 쓴 GFM 픽스처였다). 삭제해도 되지만 이번 스토리 범위 밖이라 남겨뒀다.
+  - 다음은 US-009(태그 입력 자동완성). 태그 인덱스는 이미 `getAllTags()` 가 `{tag,count}` 를 사용 횟수순으로 준다 — 요구사항의 "빌드 타임 태그 인덱스"는 `/write` 서버 페이지에서 props 로 내려주면 별도 JSON 파일 없이 충족된다(시리즈 datalist 와 같은 방식). 태그는 `PostDraft` 에 아직 없으니 `lib/editor-draft.ts` 에 `tags: string[]` 을 추가하고 `parseDraft` 의 정규화도 같이 고칠 것.
+---
