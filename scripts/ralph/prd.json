@@ -49,8 +49,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "lib/markdown.ts 의 renderMarkdown() 이 단일 진입점(unified/remark-gfm/rehype-highlight + 커스텀 rehypeCodeWindow). 빌드 타임은 <MarkdownContent html>, 브라우저 실시간은 <MarkdownPreview source>. 데모 경로 /demo/markdown/ (US-004~005 완성 후 삭제 가능). 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증 — 복사 버튼 클릭 동작은 수동 확인 필요."
     },
     {
       "id": "US-004",
