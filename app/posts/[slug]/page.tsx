@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { MarkdownContent } from '@/components/markdown-content';
+import { SeriesBox } from '@/components/series-box';
+import { TagChips } from '@/components/tag-chips';
 import { renderMarkdown } from '@/lib/markdown';
-import { formatPostDate, getAllPostSlugs, getPostBySlug } from '@/lib/posts';
+import { formatPostDate, getAllPostSlugs, getPostBySlug, getSeriesNavigation } from '@/lib/posts';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -26,6 +28,8 @@ export default async function PostPage({ params }: PageProps) {
   const post = await getPostBySlug(slug);
   if (!post) notFound();
 
+  const series = await getSeriesNavigation(slug);
+
   return (
     <article>
       <header className="post-header">
@@ -33,7 +37,14 @@ export default async function PostPage({ params }: PageProps) {
         <time className="post-header__date" dateTime={post.date}>
           {formatPostDate(post.date)}
         </time>
+        {post.tags.length > 0 && (
+          <div className="post-header__tags">
+            <TagChips tags={post.tags} />
+          </div>
+        )}
       </header>
+
+      {series && <SeriesBox navigation={series} />}
 
       <MarkdownContent html={renderMarkdown(post.content)} />
     </article>

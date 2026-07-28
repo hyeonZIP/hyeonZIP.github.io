@@ -81,8 +81,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "시리즈 내비게이션은 lib/posts.ts 의 getSeriesNavigation(slug) 이 계산한다(seriesOrder 오름차순, position/total/previous/next). UI 는 components/series-box.tsx. 태그 칩은 components/tag-chips.tsx 로 통일해 목록 카드·상세가 공유하고, 링크 주소는 lib/tags.ts 의 tagHref() → /tags/?tag=... 다. /tags/ 는 US-006 가 채울 자리라 지금은 전체 태그 + 전체 글만 보여주는 최소 구현(쿼리 필터링 없음). 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증."
     },
     {
       "id": "US-006",

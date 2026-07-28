@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { TagChips } from '@/components/tag-chips';
 import { formatPostDate, type PostMeta } from '@/lib/posts';
 
 /** 포스트 목록의 카드 한 장. 카드 전체가 상세로 가는 링크다. */
@@ -15,15 +16,8 @@ export function PostCard({ post }: { post: PostMeta }) {
         </time>
       </Link>
 
-      {post.tags.length > 0 && (
-        <ul className="tag-chips" aria-label="태그">
-          {post.tags.map((tag) => (
-            <li key={tag} className="tag-chip">
-              {tag}
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* 태그 칩은 링크라서 카드 <Link> 바깥에 있어야 한다 (링크 중첩 방지). */}
+      <TagChips tags={post.tags} label={`${post.title} 태그`} />
     </li>
   );
 }

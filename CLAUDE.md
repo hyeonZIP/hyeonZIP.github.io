@@ -73,8 +73,15 @@ fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에�
 frontmatter 필드명은 에디터(`/write`)의 발행 로직과 정확히 일치해야 한다 —
 한쪽만 바꾸면 발행된 글이 목록에서 사라진다.
 
-포스트 로딩은 `lib/posts.ts` 가 단일 진입점이다 (`getAllPostMeta` / `getAllPostSlugs` / `getPostBySlug` / `formatPostDate`).
+포스트 로딩은 `lib/posts.ts` 가 단일 진입점이다
+(`getAllPostMeta` / `getAllPostSlugs` / `getPostBySlug` / `getSeriesNavigation` / `getAllTags` / `formatPostDate`).
 `node:fs` 를 쓰므로 **서버 전용** — 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다. 필요한 값은 props 로 내려줄 것.
+목록 정렬은 date 내림차순이지만 **시리즈 안에서는 `seriesOrder` 오름차순**이다 (`getSeriesNavigation`).
+
+태그 필터 링크는 `lib/tags.ts` 가 단일 출처다 (`TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref`).
+`lib/posts.ts` 와 달리 fs 의존이 없어 클라이언트 컴포넌트에서도 임포트할 수 있다 — 경로나 쿼리 이름을 하드코딩하지 말 것.
+태그 칩은 `components/tag-chips.tsx` 하나를 목록 카드·상세가 공유한다.
+칩이 링크이므로 **카드 전체를 감싸는 `<Link>` 안에 넣으면 안 된다**(링크 중첩).
 
 frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드로 문자열/배열/숫자를 걸러내고,
 빈 `series` 는 `null` 로, `gray-matter` 가 `Date` 로 파싱해버린 `date` 는 `YYYY-MM-DD` 문자열로 되돌린다.
