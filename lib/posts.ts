@@ -4,6 +4,7 @@ import path from 'node:path';
 import matter from 'gray-matter';
 
 import { formatPostDate, type PostMeta } from '@/lib/post-meta';
+import { postsInSeries, type SeriesSummary } from '@/lib/series';
 import type { TagCount } from '@/lib/tags';
 
 /**
@@ -11,13 +12,13 @@ import type { TagCount } from '@/lib/tags';
  * 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다 — 필요한 값은 props 로 내려줄 것.
  *
  * 클라이언트에서도 필요한 타입/표기 함수는 의존성 없는 모듈에 두고 여기서 재수출한다
- * (`lib/post-meta.ts`, `lib/tags.ts`). 서버 코드는 계속 이 모듈 하나만 임포트하면 된다.
+ * (`lib/post-meta.ts`, `lib/tags.ts`, `lib/series.ts`). 서버 코드는 계속 이 모듈 하나만 임포트하면 된다.
  */
 
 const POSTS_DIR = path.join(process.cwd(), 'content', 'posts');
 
 export { formatPostDate };
-export type { PostMeta, TagCount };
+export type { PostMeta, SeriesSummary, TagCount };
 
 export type Post = PostMeta & {
   /** frontmatter 를 제거한 마크다운 본문 */
@@ -71,15 +72,6 @@ function byNewest(a: PostMeta, b: PostMeta): number {
   return a.slug.localeCompare(b.slug);
 }
 
-/** 시리즈 내부 정렬: seriesOrder 오름차순(없으면 맨 뒤), 같으면 date 오름차순 → slug. */
-function bySeriesOrder(a: PostMeta, b: PostMeta): number {
-  const orderA = a.seriesOrder ?? Number.POSITIVE_INFINITY;
-  const orderB = b.seriesOrder ?? Number.POSITIVE_INFINITY;
-  if (orderA !== orderB) return orderA - orderB;
-  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-  return a.slug.localeCompare(b.slug);
-}
-
 async function readAllPosts(): Promise<Post[]> {
   const entries = await readdir(POSTS_DIR, { withFileTypes: true });
   const files = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.md'));
@@ -129,7 +121,7 @@ export async function getSeriesNavigation(slug: string): Promise<SeriesNavigatio
   const current = posts.find((post) => post.slug === slug);
   if (!current?.series) return null;
 
-  const siblings = posts.filter((post) => post.series === current.series).sort(bySeriesOrder);
+  const siblings = postsInSeries(posts, current.series);
   const index = siblings.findIndex((post) => post.slug === slug);
   if (index < 0) return null;
 
@@ -140,6 +132,34 @@ export async function getSeriesNavigation(slug: string): Promise<SeriesNavigatio
     previous: siblings[index - 1] ?? null,
     next: siblings[index + 1] ?? null,
   };
+}
+
+/**
+ * 전체 시리즈 요약을 최근 업데이트순(같으면 이름순)으로 반환한다.
+ * 시리즈에 속하지 않은 글은 집계에서 제외되므로 시리즈 뷰에 나타나지 않는다.
+ */
+export async function getAllSeries(): Promise<SeriesSummary[]> {
+  const posts = await getAllPostMeta();
+  const groups = new Map<string, PostMeta[]>();
+
+  for (const post of posts) {
+    if (!post.series) continue;
+    const group = groups.get(post.series);
+    if (group) group.push(post);
+    else groups.set(post.series, [post]);
+  }
+
+  return [...groups]
+    .map(([series, items]) => ({
+      series,
+      count: items.length,
+      // getAllPostMeta 가 최신순이라 첫 항목이 가장 최근 글이다.
+      updatedAt: items[0].date,
+    }))
+    .sort((a, b) => {
+      if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+      return a.series.localeCompare(b.series);
+    });
 }
 
 /** 전체 태그를 사용 횟수 내림차순(같으면 이름순)으로 반환한다. */

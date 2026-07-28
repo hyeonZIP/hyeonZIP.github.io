@@ -9,9 +9,12 @@ const NAV_ITEMS = [
   {
     href: '/',
     label: '블로그',
-    // 태그 뷰도 블로그 탭 안이다. 블로그 하위 경로가 늘어나면 여기에 추가할 것.
+    // 태그·시리즈 뷰도 블로그 탭 안이다. 블로그 하위 경로가 늘어나면 여기에 추가할 것.
     match: (path: string) =>
-      path === '/' || path.startsWith('/posts') || path.startsWith('/tags'),
+      path === '/' ||
+      path.startsWith('/posts') ||
+      path.startsWith('/tags') ||
+      path.startsWith('/series'),
   },
   { href: '/portfolio/', label: '포트폴리오', match: (path: string) => path.startsWith('/portfolio') },
 ] as const;

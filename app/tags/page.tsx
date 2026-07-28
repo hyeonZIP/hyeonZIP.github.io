@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
+import { BlogViewsNav } from '@/components/blog-views-nav';
 import { TagFilter } from '@/components/tag-filter';
 import { TagFilterView } from '@/components/tag-filter-view';
 import { getAllPostMeta, getAllTags } from '@/lib/posts';
@@ -19,6 +20,7 @@ export default async function TagsPage() {
   return (
     <>
       <h1 className="page-title">태그</h1>
+      <BlogViewsNav current="tags" />
 
       <Suspense fallback={<TagFilterView tags={tags} posts={posts} selectedTag={null} />}>
         <TagFilter tags={tags} posts={posts} />

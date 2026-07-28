@@ -272,6 +272,41 @@ a {
   color: var(--color-text-muted);
 }
 
+/* ── 블로그 보기 전환(글/태그/시리즈) ─────────────────────── */
+
+.view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.view-nav__link {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.view-nav__link:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* 활성 보기. hover 뒤에 와야 강조가 hover 에 지워지지 않는다. */
+.view-nav__link[data-active='true'],
+.view-nav__link[data-active='true']:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
 /* ── 태그 칩 ──────────────────────────────────────────────── */
 
 .tag-chips {
@@ -506,6 +541,70 @@ a.tag-chip--counted[data-selected='true'] .tag-chip__count {
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+
+a.series-box__name:hover {
+  color: var(--color-accent);
+}
+
+/* ── 시리즈 뷰의 카드 목록 ────────────────────────────────── */
+
+.series-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.series-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.series-card:hover {
+  border-color: var(--color-accent);
+  background: var(--color-surface-hover);
+}
+
+.series-card__name {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.series-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.series-card__count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 선택된 시리즈. hover 뒤에 와야 강조가 hover 에 지워지지 않는다. */
+.series-card[data-selected='true'],
+.series-card[data-selected='true']:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.series-card[data-selected='true'] .series-card__name {
+  color: var(--color-accent);
 }
 
 /* ── 마크다운 본문 ────────────────────────────────────────── */

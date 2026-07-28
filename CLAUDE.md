@@ -80,6 +80,16 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 그래야 새로고침·뒤로가기·링크 공유가 공짜로 따라온다. 칩 링크에는 `scroll={false}` 를 준다.
 쿼리에 존재하지 않는 값이 들어오면 빈 목록 대신 **선택 없음으로 폴백**시킬 것.
 
+`/series/` 도 같은 4종 세트다: `lib/series.ts`(경로·쿼리 상수 + 링크 생성) →
+`series-list.tsx`(선택 가능한 목록) → `series-filter-view.tsx`(순수 표현) → `series-filter.tsx`(`'use client'`).
+**필터 뷰가 정렬·필터까지 클라이언트에서 하면 그 규칙도 fs 비의존 모듈에 있어야 한다**
+(`postsInSeries`/`bySeriesOrder` 가 `lib/series.ts` 에 있고 `lib/posts.ts` 가 그걸 쓴다 — 반대 방향이 아니다).
+
+블로그 탭 안의 보기 전환(글/태그/시리즈)은 `components/blog-views-nav.tsx` 다.
+활성 항목을 `usePathname()` 이 아니라 **`current` prop** 으로 받아 서버 컴포넌트로 남겼다 —
+보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
+`VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고
@@ -88,12 +98,15 @@ frontmatter 필드명은 에디터(`/write`)의 발행 로직과 정확히 일�
 한쪽만 바꾸면 발행된 글이 목록에서 사라진다.
 
 포스트 로딩은 `lib/posts.ts` 가 단일 진입점이다
-(`getAllPostMeta` / `getAllPostSlugs` / `getPostBySlug` / `getSeriesNavigation` / `getAllTags` / `formatPostDate`).
+(`getAllPostMeta` / `getAllPostSlugs` / `getPostBySlug` / `getSeriesNavigation` / `getAllSeries` / `getAllTags` / `formatPostDate`).
 `node:fs` 를 쓰므로 **서버 전용** — 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다. 필요한 값은 props 로 내려줄 것.
-목록 정렬은 date 내림차순이지만 **시리즈 안에서는 `seriesOrder` 오름차순**이다 (`getSeriesNavigation`).
+목록 정렬은 date 내림차순이지만 **시리즈 안에서는 `seriesOrder` 오름차순**이다
+(`lib/series.ts` 의 `bySeriesOrder`/`postsInSeries` 가 단일 출처 — `getSeriesNavigation` 과 시리즈 뷰가 같은 걸 쓴다).
+`getAllSeries()` 는 시리즈별 `{ series, count, updatedAt }` 을 최근 업데이트순으로 준다.
 
 클라이언트에서도 필요한 타입·표기 함수는 fs 의존이 없는 모듈에 두고 `lib/posts.ts` 가 재수출한다:
-`lib/post-meta.ts`(`PostMeta` / `formatPostDate`), `lib/tags.ts`(`TagCount` / `TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref`).
+`lib/post-meta.ts`(`PostMeta` / `formatPostDate`), `lib/tags.ts`(`TagCount` / `TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref`),
+`lib/series.ts`(`SeriesSummary` / `SERIES_PATH` / `SERIES_QUERY_PARAM` / `seriesHref` / `bySeriesOrder` / `postsInSeries`).
 **클라이언트에서 렌더될 수 있는 컴포넌트는 `@/lib/posts` 가 아니라 이 모듈들에서 임포트할 것** —
 `components/post-card.tsx` 가 그 예다(태그 필터 뷰가 클라이언트에서 이 카드를 그린다).
 서버 코드는 지금처럼 `@/lib/posts` 하나만 보면 된다.

@@ -1,3 +1,4 @@
+import { BlogViewsNav } from '@/components/blog-views-nav';
 import { PostCard } from '@/components/post-card';
 import { getAllPostMeta } from '@/lib/posts';
 
@@ -7,6 +8,7 @@ export default async function Home() {
   return (
     <>
       <h1 className="page-title">블로그</h1>
+      <BlogViewsNav current="posts" />
       <p className="page-description">기록하고 정리한 글 {posts.length}개</p>
 
       {posts.length === 0 ? (

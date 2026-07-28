@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import type { SeriesNavigation } from '@/lib/posts';
+import { seriesHref } from '@/lib/series';
 
 /** 시리즈 안에서의 위치와 앞뒤 글 링크. 시리즈 소속 글에서만 렌더한다. */
 export function SeriesBox({ navigation }: { navigation: SeriesNavigation }) {
@@ -10,7 +11,10 @@ export function SeriesBox({ navigation }: { navigation: SeriesNavigation }) {
     <nav className="series-box" aria-label={`시리즈: ${series}`}>
       <p className="series-box__head">
         <span className="series-box__label">시리즈</span>
-        <span className="series-box__name">{series}</span>
+        {/* 시리즈명을 누르면 시리즈 뷰에서 전체 순서를 볼 수 있다. */}
+        <Link href={seriesHref(series)} className="series-box__name">
+          {series}
+        </Link>
         <span className="series-box__count">
           {position}/{total}
         </span>
