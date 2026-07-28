@@ -46,6 +46,12 @@ Started: Tue Jul 28 15:59:50 KST 2026
 - **CDP 검증은 시작할 때 `localStorage.clear()` + reload 로 상태를 씻을 것.** `--user-data-dir` 이 앞선 실행의 임시저장본을 물고 있으면 결과가 오염된다(추가된 태그가 후보에서 빠져 "자동완성이 안 된다"로 보인다).
 - **headless 창은 포커스가 없어 `el.focus()` 가 focus 이벤트를 안 쏜다.** focus 상태에 의존하는 UI(드롭다운 등)를 검증하려면 CDP `Emulation.setFocusEmulationEnabled {enabled:true}` 를 먼저 켤 것.
 - **`location.reload()` 를 evaluate 하면 실행 컨텍스트가 날아가 응답이 에러로 온다.** 결과를 기다리지 말고(`.catch(() => {})`) 별도 `setTimeout` 으로 로드를 기다린 뒤 헬퍼를 **다시 주입**해야 한다.
+- **서드파티 위젯(giscus 등)의 설정은 `lib/<name>.ts` 에 모으고 컴포넌트는 옵션 이름을 모르게 한다.** 속성 묶음(`giscusAttributes`)·메시지(`giscusThemeMessage`)·설정 완료 판정(`isGiscusConfigured`)까지 모듈이 만든다. 이 저장소가 `lib/theme.ts`/`lib/github.ts` 에서 반복해온 "키·좌표·규칙은 단일 출처" 의 연장이다.
+- **외부 서비스에 의존하는 기능은 '미설정 상태'를 먼저 설계할 것.** 필수 id 가 비면 스크립트를 아예 넣지 않고 안내문을 그린다(에러 iframe 방지). 저장소 설정(Discussions 활성화, 앱 설치)처럼 코드로 자동화할 수 없는 절차는 README 에 남긴다.
+- **`<html data-theme>` 을 봐야 하는 외부 위젯은 토글 컴포넌트에 연결하지 말고 `MutationObserver` 로 관찰한다**(`attributeFilter: ['data-theme']`). 테마를 바꾸는 주체가 늘어도 구독자는 그대로다. `postMessage` 의 targetOrigin 은 `'*'` 대신 상수 origin 을 쓸 것.
+- **경로에 묶이는 클라이언트 위젯은 `usePathname()` 을 effect 의존성에 두고 cleanup 에서 `container.replaceChildren()`.** 클라이언트 내비게이션은 컴포넌트를 재마운트하지 않아서, 안 하면 이전 글의 위젯이 그대로 남는다.
+- **공개 저장소의 GraphQL node id 는 인증 없이 REST 로 확인된다** (`curl api.github.com/repos/{owner}/{repo}` → `node_id`). giscus 의 `repoId` 가 이 값이다. 카테고리 id 는 Discussions 가 켜져 있어야만 나온다(`/discussions/categories` 가 410 이면 아직 꺼진 것).
+- **빌드 타임 상수 때문에 브라우저에서 볼 수 없는 분기는 상수를 잠깐 채워 빌드→검증→되돌리기로 확인한다.** 앱 코드에 테스트용 seam 을 만들지 말 것(US-010 의 fetch 스텁과 같은 원칙 — 하네스나 소스 임시 수정으로 덮는다). `iframe.contentWindow` 는 readonly 지만 `Object.defineProperty(el, 'contentWindow', { get })` 로 인스턴스에 덮어씌워 `postMessage` 를 캡처할 수 있다.
 - **인접한 JSX 표현식 사이에는 React 가 `<!-- -->` 를 넣는다.** `{a}/{b}` 는 HTML 에 `2<!-- -->/<!-- -->2` 로 나온다 — out/ 을 grep 할 때 정규식이 이걸 감안해야 한다(눈에는 `2/2` 로 보인다).
 
 ---
@@ -368,4 +374,42 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - **'자동 생성하되 수동 수정 가능' 은 state 두 개가 아니라 "빈 값 = 자동" 규칙 하나로 푼다.** `draft.slug || slugify(title)` 이면 '사용자가 손댔는가' 플래그가 필요 없고, 비우면 자동으로 돌아가는 동작까지 공짜다(US-006 의 '토글을 링크로' 와 같은 종류의 단순화).
   - **frontmatter 의 `date` 는 반드시 따옴표로 감쌀 것.** 안 감싸면 gray-matter 가 `Date` 객체로 파싱해 로더의 정규화 분기(`instanceof Date`)를 타게 된다. 지금은 로더가 양쪽을 다 받지만 발행 쪽에서 문자열로 고정하는 게 왕복이 없다.
   - 남은 스토리는 US-011~014. 다음은 US-011(Giscus 댓글) 이고, 테마 동기화는 `data-theme` 을 바꾸는 `components/theme-toggle.tsx` 와 giscus iframe 에 `postMessage` 를 보내는 쪽을 이어야 한다 — 테마 값의 단일 출처는 `lib/theme.ts` 이므로 설정 상수도 `lib/giscus.ts` 처럼 별도 모듈에 두면 이 저장소 규칙과 맞는다.
+---
+
+## 2026-07-28 - US-011
+- 포스트 상세 하단에 Giscus(GitHub Discussions) 댓글을 붙였다. 경로(pathname) 매핑 + 사이트 테마 동기화 + 설정 단일 출처 + README 설치 절차.
+- 구현 내용:
+  - `lib/giscus.ts`(신규, fs·React 비의존): 설정 단일 출처
+    - `GISCUS_ORIGIN='https://giscus.app'` / `GISCUS_SCRIPT_SRC` / `GISCUS_FRAME_SELECTOR='iframe.giscus-frame'`
+    - `GISCUS_CONFIG: GiscusConfig` — `repo` 는 `lib/github.ts` 의 `GITHUB_OWNER`/`GITHUB_REPO` 재사용(저장소 좌표 단일 출처), `mapping: 'pathname'`, `lang: 'ko'`, `loading: 'lazy'`, `strict: '1'`
+    - `isGiscusConfigured()` — `repoId`/`categoryId` 가 둘 다 차야 true
+    - `giscusTheme(theme)` — `dark → dark_dimmed`, `light → light`
+    - `giscusAttributes(theme)` — `<script>` 에 붙일 data-* 12개. 컴포넌트가 giscus 옵션 이름을 모르게 한다
+    - `giscusThemeMessage(theme)` — `{ giscus: { setConfig: { theme } } }`
+  - `components/comments.tsx`(신규, `'use client'`): giscus 는 data-* 속성으로만 설정을 받아 React 노드로 표현할 수 없다 → `useEffect` 에서 `<script>` 를 컨테이너에 직접 넣는다
+    - 테마 동기화는 `ThemeToggle` 과 연결하지 않고 `MutationObserver(document.documentElement, {attributeFilter:['data-theme']})` 로 관찰 → `iframe.giscus-frame` 에 `postMessage(msg, GISCUS_ORIGIN)`
+    - `usePathname()` 이 effect 의존성이다(매핑이 pathname 이라 클라이언트 이동 시 위젯을 다시 만들어야 한다). cleanup 은 `observer.disconnect()` + `container.replaceChildren()`
+    - 미설정(`categoryId` 빈 값)이면 스크립트를 넣지 않고 `.comments__notice` 안내문만 그린다
+  - `app/posts/[slug]/page.tsx`: `<article>` 을 fragment 로 감싸고 그 뒤에 `<Comments />`
+  - `app/globals.css`: `.comments`(상단 구분선) / `.comments__title` / `.comments__notice`(점선 박스)
+  - `README.md`: '댓글 (Giscus)' 절 — Discussions 활성화 → Announcements 카테고리 → giscus 앱 설치 → giscus.app 에서 id 발급 → `lib/giscus.ts` 에 붙여넣기. `CLAUDE.md`: 같은 절 추가
+- 파일 변경: `lib/giscus.ts`(신규), `components/comments.tsx`(신규), `app/posts/[slug]/page.tsx`, `app/globals.css`, `README.md`, `CLAUDE.md`
+- 검증: `npm run typecheck` ✅ / `npm run lint` ✅(경고 0) / `npm run build` ✅ (14 페이지). `/posts/[slug]` First Load 107kB → 109kB(+2kB), 다른 라우트 그대로
+  - **`repoId` 는 실제 값을 넣었다**: `curl api.github.com/repos/hyeonZIP/hyeonZIP.github.io` → `node_id: R_kgDOTlrufA`. 같은 응답의 `has_discussions: false`, `/discussions/categories` → 410 이라 `categoryId` 는 **발급 자체가 불가능**하다(저장소 소유자가 Discussions 를 켜야 한다). 그래서 빈 값 + 안내문으로 커밋했다
+  - headless Chrome + CDP 실제 검증:
+    - 미설정(커밋된 상태): `section.comments[aria-label=댓글]` 이 `<article>` **뒤**에 있고 안내문 표시, giscus 스크립트 미주입, 오버플로 0
+    - `categoryId` 를 임시로 채워 빌드한 뒤: 스크립트 주입 확인(`async`/`crossorigin=anonymous` + data-* 12개 전부, `data-mapping=pathname`, `data-theme=dark_dimmed`, `data-lang=ko`)
+    - **실제 giscus 위젯이 로드됐다**: `iframe.giscus-frame` src = `https://giscus.app/ko/widget?repo=hyeonZIP/hyeonZIP.github.io&category=Announcements&term=posts/hello-world/&theme=dark_dimmed` — **term 이 경로라 pathname 매핑이 실제로 걸린 증거**
+    - 테마 토글 클릭 → `{giscus:{setConfig:{theme:'light'}}}`, 재클릭 → `{...theme:'dark_dimmed'}` 가 `targetOrigin='https://giscus.app'` 로 전송됨. `<html lang>` 을 바꿔도 메시지 0건(attributeFilter 가 걸린 증거)
+    - 시리즈 '다음 글' 링크로 클라이언트 내비게이션 → `term` 이 `posts/static-export-notes/` 로 갱신되고 iframe 개수는 1 유지(이전 위젯 정리 확인)
+    - 375px: 오버플로 0, 위젯 폭 327px = 본문 폭
+    - 검증 후 `categoryId` 를 다시 비우고 재빌드·재확인한 뒤 커밋
+- **Learnings for future iterations:**
+  - **서드파티 위젯은 "설정이 아직 없을 때"를 먼저 정하고 시작할 것.** `repoId`/`categoryId` 없이 스크립트를 넣으면 giscus 가 에러 iframe 을 그린다. `isGiscusConfigured()` 로 갈라 안내문을 그리니 배포해도 화면이 깨지지 않고, 소유자가 할 일이 화면에 보인다. US-012(Supabase)도 "미설정 시 카운트만 숨김" 이 요구사항에 있으니 **같은 모양(`isXConfigured()` + graceful 분기)을 쓸 것.**
+  - **테마 구독은 토글이 아니라 `data-theme` 속성을 봐야 한다.** `ThemeToggle` 에 콜백을 추가했다면 나중에 시스템 테마 감지·단축키가 생길 때마다 구독자를 다시 이어야 한다. `MutationObserver` + `attributeFilter` 는 주체가 늘어도 그대로고, 검증도 쉬웠다(`lang` 을 바꿔 메시지가 안 오는 걸 확인).
+  - **App Router 클라이언트 내비게이션은 같은 라우트 안에서 컴포넌트를 재마운트하지 않는다.** `/posts/a/` → `/posts/b/` 는 `[slug]` 라 같은 위치다. 경로에 묶인 side effect 는 `usePathname()` 을 의존성에 넣어야 한다 — 안 넣으면 이전 글의 댓글이 그대로 남는데 **정적 HTML 만 보면 절대 안 잡힌다**(직접 URL 로 들어가면 항상 맞다). 앞으로 라우트별 위젯은 클라이언트 이동까지 반드시 눌러볼 것.
+  - **빌드 타임 상수로 갈리는 분기는 상수를 잠깐 채워 빌드→검증→되돌리는 게 제일 싸다.** 앱 코드에 테스트 플래그를 넣지 않았다(US-010 의 "seam 을 만들지 말 것"과 같은 결론). 되돌린 뒤 **다시 빌드해서 커밋 상태를 재확인**하는 단계를 빼먹지 말 것.
+  - **`iframe.contentWindow` 는 readonly 지만 인스턴스에 `Object.defineProperty(el,'contentWindow',{get})` 로 덮으면 `postMessage` 를 캡처할 수 있다.** 실제 위젯 없이도 테마 동기화 경로 전체를 검증했다.
+  - **공개 저장소의 `node_id` 는 인증 없이 REST 로 얻는다.** giscus 의 `repoId` 가 그 값이라 소유자가 할 일을 하나 줄였다. 반대로 카테고리 id 는 GraphQL + Discussions 활성화가 필요해 대신 해줄 수 없다 — **"코드로 할 수 있는 부분까지만 하고 나머지는 README"** 가 GitHub Pages 설정(US-001)에 이어 두 번째 사례다.
+  - 남은 스토리는 US-012~014. 다음은 US-012(Supabase 조회수/좋아요) 다. 상세 페이지에 이미 클라이언트 컴포넌트(`Comments`)가 붙었으니 카운터도 같은 자리에 붙이면 되고, **설정 상수는 `lib/supabase.ts` 에 두고 `isSupabaseConfigured()` 로 미설정 분기를 만드는 게 이 저장소 규칙과 맞는다**(anon key 는 공개 값이라 커밋 가능하지만 RLS 가 전제다). 목록 카드에도 조회수를 붙여야 하는데 `components/post-card.tsx` 는 태그 필터 뷰에서 클라이언트 렌더되므로 `lib/posts.ts` 를 임포트하면 안 된다는 제약이 그대로 적용된다.
 ---
