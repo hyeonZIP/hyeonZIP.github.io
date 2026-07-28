@@ -9,6 +9,9 @@ export const TAGS_PATH = '/tags/';
 /** 선택된 태그를 담는 쿼리 파라미터 이름. static export 라 필터 상태는 쿼리로만 표현한다. */
 export const TAG_QUERY_PARAM = 'tag';
 
+/** 태그와 사용 횟수. */
+export type TagCount = { tag: string; count: number };
+
 /** `/tags/?tag=Next.js` 형태의 태그 필터 링크를 만든다. */
 export function tagHref(tag: string): string {
   return `${TAGS_PATH}?${TAG_QUERY_PARAM}=${encodeURIComponent(tag)}`;

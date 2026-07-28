@@ -1,7 +1,9 @@
 import Link from 'next/link';
 
 import { TagChips } from '@/components/tag-chips';
-import { formatPostDate, type PostMeta } from '@/lib/posts';
+// 서버 전용 로더(`lib/posts.ts`) 가 아니라 의존성 없는 `lib/post-meta.ts` 에서 가져온다 —
+// 이 카드는 클라이언트 필터 뷰에서도 렌더되므로 node:fs 가 딸려오면 안 된다.
+import { formatPostDate, type PostMeta } from '@/lib/post-meta';
 
 /** 포스트 목록의 카드 한 장. 카드 전체가 상세로 가는 링크다. */
 export function PostCard({ post }: { post: PostMeta }) {

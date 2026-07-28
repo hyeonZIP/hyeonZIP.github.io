@@ -6,7 +6,13 @@ import { ThemeToggle } from '@/components/theme-toggle';
 
 /** trailingSlash: true 라 href 는 모두 슬래시로 끝난다. */
 const NAV_ITEMS = [
-  { href: '/', label: '블로그', match: (path: string) => path === '/' || path.startsWith('/posts') },
+  {
+    href: '/',
+    label: '블로그',
+    // 태그 뷰도 블로그 탭 안이다. 블로그 하위 경로가 늘어나면 여기에 추가할 것.
+    match: (path: string) =>
+      path === '/' || path.startsWith('/posts') || path.startsWith('/tags'),
+  },
   { href: '/portfolio/', label: '포트폴리오', match: (path: string) => path.startsWith('/portfolio') },
 ] as const;
 

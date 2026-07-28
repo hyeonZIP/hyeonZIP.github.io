@@ -1,14 +1,17 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
-import { PostCard } from '@/components/post-card';
-import { TagChips } from '@/components/tag-chips';
+import { TagFilter } from '@/components/tag-filter';
+import { TagFilterView } from '@/components/tag-filter-view';
 import { getAllPostMeta, getAllTags } from '@/lib/posts';
 
 export const metadata: Metadata = { title: '태그' };
 
 /**
- * 태그 뷰. 지금은 전체 태그와 전체 글만 보여준다.
- * `?tag=` 쿼리로 목록을 좁히고 선택 태그를 강조하는 필터링은 US-006 에서 붙인다.
+ * 태그 뷰. 태그 목록과 글은 빌드 타임에 모두 내려주고, `?tag=` 필터링만 클라이언트에서 한다
+ * (static export 라 쿼리를 서버가 볼 수 없다).
+ *
+ * fallback 은 선택 없음 상태의 같은 화면이라 정적 HTML 에도 전체 태그·전체 글이 그대로 들어간다.
  */
 export default async function TagsPage() {
   const [tags, posts] = await Promise.all([getAllTags(), getAllPostMeta()]);
@@ -16,21 +19,10 @@ export default async function TagsPage() {
   return (
     <>
       <h1 className="page-title">태그</h1>
-      <p className="page-description">태그 {tags.length}개</p>
 
-      {tags.length === 0 ? (
-        <p className="empty-state">아직 태그가 없습니다.</p>
-      ) : (
-        <div className="tag-cloud">
-          <TagChips tags={tags.map((entry) => entry.tag)} label="전체 태그" />
-        </div>
-      )}
-
-      <ul className="post-list">
-        {posts.map((post) => (
-          <PostCard key={post.slug} post={post} />
-        ))}
-      </ul>
+      <Suspense fallback={<TagFilterView tags={tags} posts={posts} selectedTag={null} />}>
+        <TagFilter tags={tags} posts={posts} />
+      </Suspense>
     </>
   );
 }

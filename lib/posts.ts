@@ -3,25 +3,21 @@ import path from 'node:path';
 
 import matter from 'gray-matter';
 
+import { formatPostDate, type PostMeta } from '@/lib/post-meta';
+import type { TagCount } from '@/lib/tags';
+
 /**
  * 이 모듈은 node:fs 를 쓰므로 **서버(빌드 타임) 전용**이다.
  * 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다 — 필요한 값은 props 로 내려줄 것.
+ *
+ * 클라이언트에서도 필요한 타입/표기 함수는 의존성 없는 모듈에 두고 여기서 재수출한다
+ * (`lib/post-meta.ts`, `lib/tags.ts`). 서버 코드는 계속 이 모듈 하나만 임포트하면 된다.
  */
 
 const POSTS_DIR = path.join(process.cwd(), 'content', 'posts');
 
-/** 목록/카드에 필요한 frontmatter. 본문은 포함하지 않는다. */
-export type PostMeta = {
-  /** 파일명(확장자 제외) = slug */
-  slug: string;
-  title: string;
-  /** ISO 날짜 문자열 (YYYY-MM-DD) */
-  date: string;
-  description: string;
-  tags: string[];
-  series: string | null;
-  seriesOrder: number | null;
-};
+export { formatPostDate };
+export type { PostMeta, TagCount };
 
 export type Post = PostMeta & {
   /** frontmatter 를 제거한 마크다운 본문 */
@@ -38,9 +34,6 @@ export type SeriesNavigation = {
   previous: PostMeta | null;
   next: PostMeta | null;
 };
-
-/** 태그와 사용 횟수. */
-export type TagCount = { tag: string; count: number };
 
 function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
@@ -163,13 +156,4 @@ export async function getAllTags(): Promise<TagCount[]> {
   return [...counts]
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-}
-
-/** `2026-07-28` → `2026년 7월 28일`. 타임존/로케일에 의존하지 않도록 문자열로 계산한다. */
-export function formatPostDate(date: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!match) return date;
-
-  const [, year, month, day] = match;
-  return `${year}년 ${Number(month)}월 ${Number(day)}일`;
 }

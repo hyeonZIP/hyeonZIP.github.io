@@ -66,6 +66,20 @@ fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에�
 `remark-raw` 를 쓰지 않으므로 마크다운 안의 raw HTML 은 이스케이프된다(에디터 입력 XSS 방지). 의도된 동작이다.
 문법 하이라이팅 색은 `--code-*` CSS 변수로 테마별 정의 → highlight.js 의 `.hljs-*` 클래스에 매핑돼 있다.
 
+## URL 쿼리로 만드는 필터 UI
+
+static export 는 서버가 쿼리스트링을 볼 수 없다. 필터·선택 상태는 **`useSearchParams()` 로 클라이언트에서만** 읽는다.
+그러면 Next 가 해당 라우트를 CSR 로 bail-out 시키므로 **`<Suspense>` 경계가 필수**다 (없으면 빌드 실패).
+
+fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**을 서버에서 그린다 —
+정적 HTML 에 전체 콘텐츠가 그대로 들어가 SEO·JS 비활성 환경이 살고, 첫 페인트도 맞는다.
+그래서 화면은 `selectedTag` 만 받는 순수 표현 컴포넌트(`components/tag-filter-view.tsx`)로 두고
+서버(fallback)와 클라이언트(`components/tag-filter.tsx`)가 공유한다. `/tags/` 가 이 구조의 레퍼런스다.
+
+선택/해제는 state 가 아니라 **링크**로 표현한다(선택된 칩의 href = 쿼리 없는 경로).
+그래야 새로고침·뒤로가기·링크 공유가 공짜로 따라온다. 칩 링크에는 `scroll={false}` 를 준다.
+쿼리에 존재하지 않는 값이 들어오면 빈 목록 대신 **선택 없음으로 폴백**시킬 것.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고
@@ -78,9 +92,14 @@ frontmatter 필드명은 에디터(`/write`)의 발행 로직과 정확히 일�
 `node:fs` 를 쓰므로 **서버 전용** — 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다. 필요한 값은 props 로 내려줄 것.
 목록 정렬은 date 내림차순이지만 **시리즈 안에서는 `seriesOrder` 오름차순**이다 (`getSeriesNavigation`).
 
-태그 필터 링크는 `lib/tags.ts` 가 단일 출처다 (`TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref`).
-`lib/posts.ts` 와 달리 fs 의존이 없어 클라이언트 컴포넌트에서도 임포트할 수 있다 — 경로나 쿼리 이름을 하드코딩하지 말 것.
-태그 칩은 `components/tag-chips.tsx` 하나를 목록 카드·상세가 공유한다.
+클라이언트에서도 필요한 타입·표기 함수는 fs 의존이 없는 모듈에 두고 `lib/posts.ts` 가 재수출한다:
+`lib/post-meta.ts`(`PostMeta` / `formatPostDate`), `lib/tags.ts`(`TagCount` / `TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref`).
+**클라이언트에서 렌더될 수 있는 컴포넌트는 `@/lib/posts` 가 아니라 이 모듈들에서 임포트할 것** —
+`components/post-card.tsx` 가 그 예다(태그 필터 뷰가 클라이언트에서 이 카드를 그린다).
+서버 코드는 지금처럼 `@/lib/posts` 하나만 보면 된다.
+
+태그 칩은 두 종류다: `components/tag-chips.tsx`(개수 없는 단순 칩, 목록 카드·상세 공유)와
+`components/tag-cloud.tsx`(사용 횟수 배지 + 선택 강조, 태그 뷰 전용).
 칩이 링크이므로 **카드 전체를 감싸는 `<Link>` 안에 넣으면 안 된다**(링크 중첩).
 
 frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드로 문자열/배열/숫자를 걸러내고,
