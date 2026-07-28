@@ -23,6 +23,11 @@ npm run build      # 정적 빌드 → out/
 
 파일명이 곧 URL slug 다 (`content/posts/hello-world.md` → `/posts/hello-world/`).
 
+포트폴리오의 `thumbnail` 은 `public/` 기준 경로다 (`public/portfolio/foo.svg` → `thumbnail: '/portfolio/foo.svg'`).
+비워 두면 카드에 제목 첫 글자 플레이스홀더가 그려진다. `links` 는 `github` / `demo` / `site` / `blog` 키를
+알아보고, 그 밖의 키는 키 이름이 그대로 버튼 라벨이 된다. 목록은 `period` 내림차순이라
+`period` 를 `2026.07 ~ 진행 중` 처럼 **시작 연월로 시작**하게 써야 최신 프로젝트가 앞에 온다.
+
 ## 브라우저에서 글쓰기 (`/write`)
 
 `/write` 는 분할 화면 마크다운 에디터다. 작성 중인 내용은 이 브라우저의 localStorage 에 자동 저장되고,

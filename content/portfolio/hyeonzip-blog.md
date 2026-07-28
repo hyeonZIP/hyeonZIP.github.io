@@ -3,7 +3,7 @@ title: 'hyeonZIP 개인 블로그'
 summary: '브라우저에서 글을 쓰고 GitHub API 로 바로 발행하는 정적 블로그'
 techStack: ['Next.js', 'TypeScript', 'GitHub Actions', 'Supabase']
 period: '2026.07 ~ 진행 중'
-thumbnail: ''
+thumbnail: '/portfolio/hyeonzip-blog.svg'
 links:
   github: 'https://github.com/hyeonZIP/hyeonZIP.github.io'
   demo: 'https://hyeonZIP.github.io'

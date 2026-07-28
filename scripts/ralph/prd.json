@@ -211,8 +211,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 13,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "로딩은 lib/portfolio.ts 단일 진입점(getAllPortfolioMeta/getAllPortfolioSlugs/getPortfolioBySlug) — lib/posts.ts 와 같은 모양의 서버 전용 모듈. 포트폴리오엔 클라이언트 필터가 없어 post-meta 같은 타입 분리 모듈은 두지 않았다(필요해지면 그때 쪼개고 재수출). frontmatter 정규화: 빈 thumbnail → null, links 객체는 UI 가 키 이름을 모르게 {key,label,url} 배열로 편다(LINK_LABELS 가 표시 이름 단일 출처). 정렬은 period 내림차순 — period 가 'YYYY.MM ~ ...' 로 시작한다는 전제의 문자열 비교(byRecentPeriod). UI 는 components/portfolio-card.tsx(카드 전체가 <Link>) + components/tech-chips.tsx(링크가 아니라 표시 전용이라 <Link> 안에 둬도 된다). **썸네일은 next/image 가 아니라 <img>** — images.unoptimized:true 라 최적화 로더가 이미 꺼져 있어 얻는 게 없고 /portfolio First Load 가 111kB 로 늘었다(<img> 로 106kB 복구, 비율은 CSS aspect-ratio). 썸네일이 없으면 제목 첫 글자 플레이스홀더. 카드 링크가 404 나지 않도록 app/portfolio/[slug]/page.tsx 를 최소 구현(제목·요약·본문) — 기간/기술 스택/외부 링크 버튼 헤더는 US-014 몫. 샘플 2개(썸네일 있는 것 public/portfolio/hyeonzip-blog.svg + 없는 것)로 두 분기를 모두 그린다. headless Chrome + CDP 로 21항목 검증(카드 2장·정렬·href·칩·썸네일 실제 로드·플레이스홀더·링크 중첩 0·탭 활성·클릭 이동·라이트 테마·375px 오버플로 0·16:9 비율)."
     },
     {
       "id": "US-014",

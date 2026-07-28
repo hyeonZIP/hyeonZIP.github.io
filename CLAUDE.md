@@ -205,6 +205,23 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
 날짜 표기(`formatPostDate`)는 `toLocaleDateString` 대신 문자열 파싱으로 만든다 —
 빌드 머신과 브라우저의 타임존/로케일이 달라 hydration mismatch 가 나기 때문.
 
+## 포트폴리오
+
+포트폴리오 로딩은 `lib/portfolio.ts` 가 단일 진입점이다
+(`getAllPortfolioMeta` / `getAllPortfolioSlugs` / `getPortfolioBySlug`). `lib/posts.ts` 와 같은 모양이고
+`node:fs` 를 쓰므로 **서버 전용**이다. 포트폴리오 화면에는 클라이언트 필터가 없어 타입 분리 모듈을 두지 않았다 —
+클라이언트에서 렌더할 일이 생기면 그때 `lib/portfolio-meta.ts` 로 쪼개고 재수출을 남길 것(`lib/post-meta.ts` 패턴).
+
+- 로더가 frontmatter 를 정규화한다: 빈 `thumbnail` 은 `null`,
+  `links` 객체는 **UI 가 키 이름을 모르게** `{ key, label, url }` 배열로 편다(`LINK_LABELS` 가 표시 이름 단일 출처).
+- 목록 정렬은 `period` **내림차순**이다. `period` 가 `2026.07 ~ 진행 중` 처럼 **시작 시점(YYYY.MM)으로 시작**한다는
+  전제 위에서 문자열 비교만 한다 — 표기를 바꾸려면 `byRecentPeriod` 도 같이 봐야 한다.
+- 기술 스택 칩은 `components/tech-chips.tsx`. 태그 칩과 달리 **링크가 아니라** 카드 `<Link>` 안에 둬도 된다.
+- 썸네일은 `next/image` 가 아니라 `<img>` 다. `images.unoptimized: true` 라 최적화 로더가 이미 꺼져 있어
+  얻는 게 없고 클라이언트 JS 만 ~8kB 늘어난다(`/portfolio` First Load 111kB → 106kB).
+  비율은 CSS `aspect-ratio` 가 잡는다. `@next/next/no-img-element` 는 그래서 그 줄에서만 끈다.
+- 썸네일이 없으면 제목 첫 글자 플레이스홀더를 그린다(`.portfolio-card__placeholder`).
+
 ## npm audit
 
 eslint/postcss 툴체인의 dev-only transitive 취약점이 보고된다.

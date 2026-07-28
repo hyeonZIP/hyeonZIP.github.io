@@ -58,6 +58,12 @@ Started: Tue Jul 28 15:59:50 KST 2026
 - **마운트 시점에 나가는 요청은 `Page.addScriptToEvaluateOnNewDocument` 로만 잡을 수 있다.** `Runtime.evaluate` 로 `window.fetch` 를 덮으면 이미 effect 가 끝난 뒤다. 스텁 DB 를 localStorage 에 두면 내비게이션·새로고침을 건너도 시나리오가 이어진다. **이 주입은 CDP 세션에 묶여 있어 WebSocket 을 새로 붙이면 사라진다.**
 - **`Page.captureScreenshot` 의 `clip` 은 문서 좌표다.** `getBoundingClientRect()` 에 `scrollX/scrollY` 를 더하지 않으면 빈 이미지가 나온다.
 - **'외부 요청 0건' 을 단언할 때는 호스트로 필터링할 것.** Next 가 링크 프리페치로 `*.txt?_rsc=` 를 여러 건 부르므로 `fetch 호출 수 === 0` 은 항상 실패한다.
+- **`next/image` 를 쓰지 말 것.** `images.unoptimized: true` 라 최적화가 꺼져 있어 `<img>` 와 결과가 같은데 클라이언트 JS 만 ~8kB 늘어난다(US-013 에서 `/portfolio` 111kB → 106kB). `<img>` + CSS `aspect-ratio` 를 쓰고 `@next/next/no-img-element` 는 **그 줄에서만** 이유 주석과 함께 끈다.
+- **칩은 링크 여부로 성격이 갈린다**: 링크 칩(`.tag-chip`)은 카드 `<Link>` **바깥**에 둬야 하고(중첩 금지), 표시 전용 칩(`.tech-chip`)은 안에 둬도 된다. 새 칩을 만들 때 먼저 정할 것 — 마크업 위치가 달라진다.
+- **fs 비의존 모듈 분리는 *실제 클라이언트 소비자* 가 생겼을 때 한다.** 미리 쪼개면 소비자 없는 모듈만 늘어난다(`lib/posts.ts` 도 US-004 엔 한 파일, US-006 에서 분리 + 재수출). `lib/portfolio.ts` 는 클라이언트 필터 뷰가 없어 한 파일로 뒀다.
+- **frontmatter 의 자유 형식 객체는 로더에서 배열로 펴서 내려준다**(`links` → `{key,label,url}[]`). 컴포넌트가 키 이름을 하드코딩하지 않고 빈 값 필터링·표시 이름이 한 곳에 모인다.
+- **정렬 키가 자유 문자열이면(예: `period`) 표기 전제를 코드 주석과 README 양쪽에 남길 것.** 파싱 대신 문자열 비교로 끝내는 건 싸지만, 전제를 안 적으면 다른 표기가 들어왔을 때 순서가 조용히 틀어진다.
+- **CDP 로 이미지를 검증할 땐 `img.naturalWidth > 0`** 을 볼 것. src 문자열만 보면 `public/` 경로 오타를 놓친다.
 - **인접한 JSX 표현식 사이에는 React 가 `<!-- -->` 를 넣는다.** `{a}/{b}` 는 HTML 에 `2<!-- -->/<!-- -->2` 로 나온다 — out/ 을 grep 할 때 정규식이 이걸 감안해야 한다(눈에는 `2/2` 로 보인다).
 
 ---
@@ -456,4 +462,32 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - **`Page.captureScreenshot` 의 `clip` 은 뷰포트가 아니라 문서 좌표다.** `getBoundingClientRect()` 값을 그대로 넘기면 스크롤한 만큼 어긋나 빈 이미지가 나온다 — `+ scrollX/scrollY` 를 더할 것.
   - **미설정 검증에서 'fetch 0건' 을 그대로 단언하면 실패한다.** Next 가 링크 프리페치로 `*.txt?_rsc=` 를 6건 부른다. 확인해야 할 건 '외부 서비스로 나가는 요청이 0건' 이므로 호스트로 필터링할 것.
   - 남은 스토리는 US-013(포트폴리오 카드 목록)/US-014(포트폴리오 상세) 뿐이다. `content/portfolio/*.md` 는 US-001 이 만든 샘플 1개가 있고 frontmatter 는 `title/summary/techStack/period/thumbnail/links` 다. **`lib/posts.ts` 와 같은 모양의 로더(`lib/portfolio.ts`)를 만들되, 카드가 클라이언트에서 렌더될 가능성이 있으면 타입·표기 함수는 fs 비의존 모듈로 분리하는 규칙을 그대로 적용할 것.** `app/portfolio/page.tsx` 는 US-002 가 만든 플레이스홀더라 통째로 대체하면 된다.
+---
+
+## 2026-07-28 - US-013
+- 포트폴리오 탭(`/portfolio/`)을 `content/portfolio/*.md` 기반 카드 그리드로 구현했다. US-002 가 만든 플레이스홀더 페이지를 대체한다.
+- 구현 내용:
+  - `lib/portfolio.ts`(신규, 서버 전용): `PortfolioLink`/`PortfolioMeta`/`PortfolioItem` 타입, `getAllPortfolioMeta()`/`getAllPortfolioSlugs()`/`getPortfolioBySlug()`. `lib/posts.ts` 와 같은 모양(readdir → gray-matter → 타입 가드 정규화 → 정렬).
+    - 빈 `thumbnail` 은 `null` 로 정규화해 카드가 플레이스홀더 분기를 한 줄로 쓴다
+    - `links` 객체(`{github, demo}`)는 `{ key, label, url }` **배열로 펴서** 내려준다 — UI 가 frontmatter 키 이름을 몰라도 되고, 빈 URL 은 여기서 걸러진다. 표시 이름은 `LINK_LABELS` 단일 출처(github/demo/site/blog, 그 외는 키 이름 그대로)
+    - `byRecentPeriod`: `period` 내림차순 → slug 오름차순. `period` 가 `2026.07 ~ 진행 중` 처럼 시작 연월로 시작한다는 전제의 **문자열 비교**라 별도 파싱이 없고 빌드 결과가 결정적이다
+  - `components/tech-chips.tsx`(신규): 기술 스택 칩. **링크가 아니라 표시 전용**이라 카드 `<Link>` 안에 둬도 링크 중첩이 아니다(태그 칩과 다른 점). US-014 상세가 그대로 재사용한다
+  - `components/portfolio-card.tsx`(신규): 썸네일(16:9) + 제목 + 기간 + 요약 + 기술 스택 칩. 카드 전체가 `/portfolio/{slug}/` 링크
+  - `app/portfolio/page.tsx`: 그리드 + 개수 표시 + 빈 상태
+  - `app/portfolio/[slug]/page.tsx`(신규): 카드 링크가 404 나지 않도록 최소 구현(`generateStaticParams`/`generateMetadata` + 제목·요약·본문). **기간/기술 스택/외부 링크 버튼 헤더는 US-014 몫**
+  - `app/globals.css`: `.tech-chips`/`.tech-chip`(중립 외곽선 칩 — 액센트색 `.tag-chip` 과 구분), `.portfolio-grid`(auto-fill minmax 280px), `.portfolio-card*`(썸네일 `aspect-ratio: 16/9`, `overflow: hidden` 으로 카드 반경에 맞춤, 칩 줄은 `margin-top: auto` 로 하단 정렬)
+  - 콘텐츠: `content/portfolio/hyeonzip-blog.md` 에 썸네일 경로 지정(`public/portfolio/hyeonzip-blog.svg` 신규), 썸네일 없는 두 번째 샘플 `content/portfolio/ralph-agent-blog.md` 추가 — 그리드/플레이스홀더 두 분기를 실제로 그려 봐야 해서다
+  - `CLAUDE.md` '포트폴리오' 절, `README.md` 콘텐츠 절(thumbnail 경로 규칙 / links 키 / period 표기 전제) 문서화
+- 파일 변경: `lib/portfolio.ts`(신규), `components/{portfolio-card,tech-chips}.tsx`(신규), `app/portfolio/{page.tsx,[slug]/page.tsx}`, `content/portfolio/{hyeonzip-blog.md,ralph-agent-blog.md}`, `public/portfolio/hyeonzip-blog.svg`(신규), `app/globals.css`, `CLAUDE.md`, `README.md`
+- 검증: `npm run typecheck` ✅ / `npm run lint` ✅(경고 0) / `npm run build` ✅ (16 페이지, `/portfolio` 106kB · `/portfolio/[slug]` 103kB)
+  - headless Chrome + CDP 로 **21항목 전부 통과**: 카드 2장 / period 내림차순 정렬 / `href` 가 `/portfolio/{slug}/` / 제목·기간·요약 / 기술 스택 칩 순서 / 썸네일 `<img>` **실제 로드**(`naturalWidth > 0`) / 썸네일 없는 카드는 플레이스홀더 `'자'` / **`a` 안의 `a` = 0** / 헤더 '포트폴리오' 탭 활성 / 1200px 2열·375px 1열 / 카드 클릭 → 상세 이동 + 본문 렌더 + 탭 유지 / 라이트 테마 칩 대비 / 375px 오버플로 0 / 썸네일 비율 1.78
+  - 스크린샷 `/tmp/ralph-us013/portfolio.png`
+- **Learnings for future iterations:**
+  - **`next/image` 는 이 저장소에서 순손실이다.** `images.unoptimized: true` 라 최적화 로더가 꺼져 있어 `<img>` 와 결과가 같은데, 쓰는 순간 `/portfolio` First Load 가 103→111kB 로 뛴다(라우트 JS 163B → 5.33kB). `<img>` + CSS `aspect-ratio` 로 되돌려 106kB. **`@next/next/no-img-element` 는 그 줄에서만 끄고 이유를 주석으로 남길 것** — 규칙을 끄는 게 아니라 예외를 문서화하는 쪽이다. 다른 이미지 UI 도 같은 판단을 하면 된다.
+  - **"클라이언트에서 렌더될 수 있으면 타입을 분리" 규칙은 *가능성* 이 아니라 *실제 소비자* 를 보고 적용할 것.** 포트폴리오엔 태그·시리즈 같은 클라이언트 필터 뷰가 없어서 `lib/portfolio-meta.ts` 를 만들지 않았다. `lib/posts.ts` 도 US-004 에선 한 파일이었고 US-006 에서 클라이언트 소비자가 생겼을 때 쪼갰다(재수출을 남겨서 서버 임포트는 안 건드렸다). **미리 쪼개면 지금 아무 소비자도 없는 모듈이 하나 늘 뿐이다.**
+  - **frontmatter 의 자유 형식 객체(`links`)는 로더에서 배열로 펴서 내려준다.** `{ key, label, url }` 로 만들어 두면 컴포넌트가 `github`/`demo` 같은 키 이름을 하드코딩하지 않고, 빈 값 필터링·표시 이름이 한 곳(`LINK_LABELS`)에 모인다. US-014 의 링크 버튼은 이 배열을 `.map` 만 하면 된다.
+  - **정렬 키가 자유 문자열이면 "표기 전제"를 코드 주석 + README 양쪽에 쓸 것.** `period` 내림차순은 `YYYY.MM` 으로 시작할 때만 맞다. 파싱하지 않는 대신 전제를 문서화하는 편이 싸지만, 전제를 안 적으면 나중에 `'2026년 7월'` 같은 표기가 들어와 조용히 순서가 틀어진다.
+  - **칩은 링크 여부로 성격이 갈린다.** 태그 칩(`.tag-chip`, 링크 → 카드 `<Link>` 바깥 필수, 액센트색)과 기술 칩(`.tech-chip`, 표시 전용 → `<Link>` 안 OK, 중립 외곽선). 새 칩을 만들 때 이 둘 중 어느 쪽인지 먼저 정할 것 — 마크업 위치가 달라진다.
+  - CDP 검증에서 **`img.naturalWidth > 0`** 은 "src 가 맞다" 를 넘어 "파일이 실제로 서빙된다" 까지 잡아준다. `public/` 경로 오타는 DOM grep 으로는 안 보인다.
+  - 남은 스토리는 US-014(포트폴리오 상세) 하나다. `app/portfolio/[slug]/page.tsx` 가 이미 `generateStaticParams` + 마크다운 본문까지 그리고 있으니 **헤더에 기간 + `<TechChips>` + `item.links.map()` 버튼만 얹으면 된다**. 링크 버튼 CSS 는 새로 만들어야 하고(`.view-nav__link`/`.site-header__write` 가 참고할 만한 pill 스타일), 외부 링크이므로 `target="_blank" rel="noreferrer"` 를 붙일 것.
 ---
