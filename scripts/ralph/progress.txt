@@ -77,7 +77,7 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - `app/demo/markdown/page.tsx`: 샘플 포스트(`content/posts/hello-world.md`, gray-matter 로 frontmatter 분리) + GFM 고정 샘플(표/체크리스트/취소선/인용/언어 없는 코드블럭)을 같은 렌더러로 표시. `robots: { index: false }`.
   - `app/globals.css`: `.markdown` 본문 타이포/표/인용/체크리스트, `.codeblock*` 창 스타일, `--code-*` 토큰(다크 Catppuccin Mocha 계열 / 라이트 Latte 계열) → `.hljs-*` 클래스 매핑.
 - 파일 변경: `lib/{markdown.ts,codeblock.ts}`(신규), `components/{markdown-content,markdown-preview}.tsx`(신규), `app/demo/markdown/page.tsx`(신규), `app/globals.css`, `package.json`/`package-lock.json`, `CLAUDE.md`
-- 추가 의존성: `unified`, `remark-parse`, `remark-gfm`, `remark-rehype`, `rehype-highlight`, `rehype-stringify`, `unist-util-visit`, `hast-util-to-string`, `gray-matter`, (dev) `@types/hast`
+- 추가 의존성: `unified`, `remark-parse`, `remark-gfm`, `remark-rehype`, `rehype-highlight`, `rehype-stringify`, `unist-util-visit`, `gray-matter`, (dev) `@types/hast`
 - 검증: `npm run typecheck` ✅ / `npm run lint` ✅ / `npm run build` ✅ (6 페이지)
   - `out/demo/markdown/index.html` grep: 코드블럭 3개 모두 `.codeblock__dot--red/yellow/green` + 언어 라벨 `['ts','bash','code']` + `data-copy` 버튼, `hljs-keyword/comment/string/attr` 하이라이팅, `<table>`, `<li class="task-list-item"><input type="checkbox" checked disabled>`, `<del>` 확인
   - ⚠️ 브라우저 자동화 도구 없음 → **복사 버튼 클릭 → 클립보드/'복사됨' 피드백, 라이트 테마 코드 색상은 수동 확인 필요**
