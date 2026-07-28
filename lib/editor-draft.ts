@@ -7,6 +7,11 @@ import { addTag } from '@/lib/tags';
 
 export type PostDraft = {
   title: string;
+  /**
+   * 발행 파일명(`content/posts/{slug}.md`). 비어 있으면 제목에서 자동 생성한다
+   * (`lib/post-file.ts` 의 `slugify`) — 즉 '수동으로 고쳤을 때만' 값이 찬다.
+   */
+  slug: string;
   description: string;
   /** 태그 목록. 표기·중복 규칙은 `lib/tags.ts` 의 `addTag` 가 단일 출처다. */
   tags: string[];
@@ -24,6 +29,7 @@ export const DRAFT_STORAGE_KEY = 'hyeonzip-draft';
 
 export const EMPTY_DRAFT: PostDraft = {
   title: '',
+  slug: '',
   description: '',
   tags: [],
   series: '',
@@ -60,6 +66,7 @@ export function parseDraft(raw: string | null): PostDraft | null {
 
   return {
     title: asString(record.title),
+    slug: asString(record.slug),
     description: asString(record.description),
     tags: asTags(record.tags),
     series: asString(record.series),

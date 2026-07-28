@@ -163,8 +163,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 10,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "UI 는 components/publish-panel.tsx(slug + PAT + 발행 버튼 + 상태 메시지), 규칙은 두 모듈로 나눴다. lib/github.ts = 저장소 좌표(GITHUB_OWNER/REPO/BRANCH) + PAT 키(TOKEN_STORAGE_KEY='hyeonzip-github-token', read/write/clearToken) + getFileSha/putFile + 상태 코드→한국어 메시지(GitHubError/publishErrorMessage, fetch 예외까지 흡수). lib/post-file.ts = slugify/todayISO/buildPostFile/postFilePath 순수 함수. slug 는 draft.slug 가 비면 제목에서 자동 생성하므로 draft 에는 '수동으로 고쳤을 때만' 값이 남고 비우면 자동으로 돌아간다. frontmatter 는 date 를 따옴표로 감싸 문자열로(gray-matter 가 Date 로 파싱하는 걸 막는다), seriesOrder 는 숫자, series 가 비면 두 필드 생략 — node --experimental-strip-types 로 buildPostFile 을 돌려 gray-matter 파싱 결과가 lib/posts.ts 의 toPost 기대와 일치함을 확인했다. base64 는 TextEncoder 경유(btoa 단독은 한글이 깨진다). 덮어쓰기는 getFileSha 가 sha 를 줄 때만 confirm 후 그 sha 로 PUT. 실제 브라우저 검증: 잘못된 토큰으로 api.github.com 호출 → 401 한국어 메시지, fetch 스텁으로 덮어쓰기 취소/승인(sha 포함 PUT)/새 파일(sha 없는 PUT) + PUT body 디코드해 frontmatter 확인, 토큰·slug 새로고침 복원, 375px 오버플로 0."
     },
     {
       "id": "US-011",

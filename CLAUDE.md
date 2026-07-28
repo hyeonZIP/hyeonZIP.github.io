@@ -105,6 +105,7 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 - **localStorage 는 첫 렌더가 아니라 마운트 후에 읽는다** — 서버 HTML 과 달라지면 hydration 이 깨진다.
   복원(`restored`) 전에는 저장하지 않는다. 안 그러면 빈 draft 가 저장본을 덮어쓴다.
 - `seriesOrder` 는 입력 도중 빈 값이 될 수 있어 draft 에 **문자열**로 담는다. frontmatter 로 낼 때 숫자로 변환할 것.
+  `slug` 도 draft 에 있지만 frontmatter 가 아니라 **파일 경로**다(아래 발행 절 참고).
 - 프리뷰 입력은 `useDeferredValue` 로 미룬다(키 입력마다 마크다운 파서를 돌리지 않기 위해).
 - **좁은 화면 탭 전환은 CSS 로 한다**: `.editor__split[data-pane]` + `@media (max-width: 900px)`.
   두 패널 모두 DOM 에 남아 넓은 화면에서는 탭 state 가 아무 영향이 없다.
@@ -117,6 +118,28 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 `addTag` 가 대소문자만 다른 입력을 기존 표기로 흡수시켜(`css` → `CSS`) 같은 태그가 표기별로 갈라지는 걸 막는다.
 드롭다운을 `<datalist>` 로 만들지 않은 이유는 브라우저마다 매칭 방식이 다르고 사용 횟수를 함께 보여줄 수 없기 때문이다.
 후보의 하이라이트가 없을 때 Enter 는 **입력값 그대로** 추가한다(부분 매칭 후보가 새 태그 입력을 가로채면 안 된다).
+
+## 발행 (GitHub Contents API)
+
+서버가 없으므로 **브라우저가 GitHub 을 직접 호출**해 `content/posts/{slug}.md` 를 `main` 에 커밋한다.
+UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 있다:
+
+- `lib/github.ts` — 저장소 좌표(`GITHUB_OWNER`/`GITHUB_REPO`/`GITHUB_BRANCH`), PAT 저장 키
+  (`TOKEN_STORAGE_KEY` + `readToken`/`writeToken`/`clearToken`), `getFileSha`/`putFile`,
+  그리고 **상태 코드 → 한국어 메시지 변환**(`GitHubError`/`publishErrorMessage`).
+  컴포넌트가 HTTP 상태를 직접 해석하지 않게 여기서 다 흡수한다(네트워크 예외 포함).
+- `lib/post-file.ts` — `slugify` / `todayISO` / `buildPostFile` / `postFilePath`. 순수 함수라
+  `node --experimental-strip-types` 로 바로 돌려볼 수 있다(`gray-matter` 로 파싱해 로더 규칙과 대조하면 회귀 확인이 끝난다).
+
+**`buildPostFile` 의 frontmatter 필드명·타입은 `lib/posts.ts` 의 `toPost` 와 짝이다.**
+`date` 는 따옴표를 씌워 문자열로(안 그러면 gray-matter 가 `Date` 로 파싱한다), `seriesOrder` 는 숫자로,
+`series` 가 비면 두 필드를 아예 쓰지 않는다. 한쪽만 바꾸면 발행은 성공하는데 글이 목록에서 사라진다.
+
+- slug 는 `draft.slug` 가 비어 있으면 제목에서 자동 생성한다(`draft.slug || slugify(title)`).
+  즉 **draft 에는 수동으로 고쳤을 때만 값이 남고**, 비우면 다시 자동 생성으로 돌아간다.
+- 덮어쓰기는 `getFileSha()` 가 sha 를 돌려줬을 때만 확인을 띄우고, 그 sha 를 PUT 에 실어 보낸다(없으면 새 글).
+- 본문은 UTF-8 → base64 로 인코딩한다. `btoa(content)` 는 한글에서 깨지므로 `TextEncoder` 를 거칠 것.
+- PAT 는 이 브라우저의 localStorage 에만 있다. 발급 절차와 주의사항은 README 에 있다.
 
 ## 콘텐츠
 

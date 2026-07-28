@@ -3,6 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 
 import { MarkdownPreview } from '@/components/markdown-preview';
+import { PublishPanel } from '@/components/publish-panel';
 import { TagInput } from '@/components/tag-input';
 import {
   EMPTY_DRAFT,
@@ -73,6 +74,11 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
     setDraft((previous) => ({ ...previous, tags }));
   }, []);
 
+  // slug 도 같은 이유(발행 패널이 값만 돌려준다).
+  const updateSlug = useCallback((slug: string) => {
+    setDraft((previous) => ({ ...previous, slug }));
+  }, []);
+
   const handleReset = useCallback(() => {
     if (!window.confirm('작성 중인 내용을 모두 지웁니다. 계속할까요?')) return;
     setDraft(EMPTY_DRAFT);
@@ -129,6 +135,8 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
 
         <TagInput tags={draft.tags} options={tagOptions} onChange={updateTags} />
       </div>
+
+      <PublishPanel draft={draft} onSlugChange={updateSlug} />
 
       <div className="editor__toolbar">
         <div className="editor__tabs" role="group" aria-label="보기 전환">

@@ -15,6 +15,8 @@
   --color-accent-strong: #3182f6;
   --color-accent-soft: rgba(74, 144, 247, 0.16);
   --color-header-bg: rgba(30, 30, 46, 0.82);
+  --color-success: #61c47a;
+  --color-danger: #f38ba8;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.36);
 
@@ -47,6 +49,8 @@
   --color-accent-strong: #1b64da;
   --color-accent-soft: rgba(49, 130, 246, 0.1);
   --color-header-bg: rgba(255, 255, 255, 0.82);
+  --color-success: #2b8a3e;
+  --color-danger: #d20f39;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
 
@@ -1132,6 +1136,106 @@ a.series-box__name:hover {
 /* .tag-cloud 는 태그 뷰용 상단 여백을 갖고 있다 — 에디터에서는 .tag-input 의 gap 이 대신한다. */
 .tag-input__known {
   margin: 0;
+}
+
+/* 발행 패널: slug + PAT 입력 + GitHub Contents API 발행 버튼.
+   입력 필드는 .editor__field 를 그대로 쓴다(같은 화면의 같은 폼 요소). */
+.publish {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+}
+
+.publish__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.publish__label {
+  display: flex;
+  flex: 1 1 220px;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.publish__button {
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.publish__button:hover:enabled {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+}
+
+.publish__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.publish__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+}
+
+.publish__path {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--color-text);
+}
+
+/* 안내문 끝에 붙는 링크형 버튼. */
+.publish__ghost {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font-family: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.publish__status {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.publish__status[data-tone='info'] {
+  color: var(--color-text-muted);
+}
+
+.publish__status[data-tone='success'] {
+  color: var(--color-success);
+}
+
+.publish__status[data-tone='error'] {
+  color: var(--color-danger);
+}
+
+.publish__link {
+  margin-left: var(--space-2);
 }
 
 .editor__toolbar {

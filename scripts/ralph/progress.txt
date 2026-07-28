@@ -331,3 +331,41 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - **칩 위에 얹는 상태 표시는 배경색을 바꾸지 말고 `opacity` 로.** 추가된 키워드 칩을 `opacity: 0.4` 로 흐리게만 했다(US-006 의 개수 배지와 같은 이유 — 칩 배경이 테마마다 달라 새 배경색은 대비가 무너진다).
   - 다음은 US-010(GitHub API 발행). `PostDraft` 가 이제 발행에 필요한 필드를 전부 갖췄다(title/description/**tags**/series/seriesOrder/content). frontmatter 로 낼 때 `seriesOrder` 는 문자열 → 숫자, 빈 `series` 는 생략, `tags` 는 YAML 배열로 내야 한다. 필드명은 `lib/posts.ts` 의 로더 정규화와 정확히 맞춰야 한다(안 맞으면 발행된 글이 목록에서 사라진다). PAT 입력 UI 의 localStorage 키는 `lib/editor-draft.ts` 처럼 별도 모듈에 단일 출처로 둘 것.
 ---
+
+## 2026-07-28 - US-010
+- `/write` 에디터에 GitHub Contents API 발행을 붙였다. PAT 입력(localStorage 저장) → slug 확인 → 발행 버튼 → `content/posts/{slug}.md` 를 `main` 에 커밋한다.
+- 구현 내용:
+  - `lib/post-file.ts`(신규, 순수 함수만): `POSTS_CONTENT_DIR`/`postFilePath(slug)`, `slugify(input)`, `todayISO(now)`, `buildPostFile(draft, date)`
+    - `slugify` 는 `\p{L}\p{N}` 외 문자를 하이픈으로 바꾼다 → 한글은 문자라 그대로 남고 공백·기호만 하이픈이 된다(`'안녕하세요 Next.js!'` → `안녕하세요-next-js`). macOS 분해형 대비 `normalize('NFC')` 선행
+    - `todayISO` 는 `toISOString()`(UTC) 대신 로컬 연·월·일을 조립한다. 자정 근처에서 하루가 밀리는 걸 막는다
+    - frontmatter 는 `JSON.stringify` 로 큰따옴표 스칼라를 만든다(JSON 이스케이프는 YAML 에서도 유효). `date` 를 따옴표로 감싸는 게 중요 — 안 감싸면 gray-matter 가 `Date` 로 파싱한다. `seriesOrder` 는 숫자로, `series` 가 비면 두 필드를 아예 안 쓴다
+  - `lib/github.ts`(신규): 저장소 좌표(`GITHUB_OWNER`/`GITHUB_REPO`/`GITHUB_BRANCH`), `TOKEN_STORAGE_KEY='hyeonzip-github-token'` + `readToken`/`writeToken`/`clearToken`, `getFileSha(path, token)`(404 → `null` = 새 글), `putFile({path,content,message,sha,token})`, `GitHubError`/`publishErrorMessage`
+    - **상태 코드 해석이 전부 여기 있다**: 401 토큰 무효 / 403 Contents 쓰기 권한 없음 / 404 저장소·접근 범위 / 409·422 sha 충돌 / 그 외 HTTP + GitHub 메시지. `publishErrorMessage` 가 fetch 예외(네트워크 오류)까지 흡수해 컴포넌트는 `catch` 한 줄이면 된다
+    - base64 는 `TextEncoder` → binary string → `btoa`. `btoa(content)` 만 쓰면 한글에서 예외가 난다
+  - `lib/editor-draft.ts`: `PostDraft.slug` 추가(`EMPTY_DRAFT`/`parseDraft` 동반 수정). frontmatter 가 아니라 **파일 경로**용 필드다
+  - `components/publish-panel.tsx`(신규, `'use client'`): slug 입력 + PAT 입력(`type="password"`, 변경 즉시 저장) + 발행 버튼 + 경로 안내문 + `role="status"` 피드백(`data-tone=info|success|error`) + '토큰 지우기'
+    - slug 표시값 = `draft.slug || slugify(draft.title)` → **수동으로 고쳤을 때만 draft 에 값이 남고, 비우면 자동 생성으로 복귀**. 제목을 바꿔도 수동 slug 는 유지된다
+    - 발행: 토큰/제목/slug 검증 → `getFileSha` → sha 가 있으면 `window.confirm` → `putFile` → 성공 메시지 + 'GitHub 에서 보기' 링크(응답의 `content.html_url`)
+  - `components/post-editor.tsx`: `updateSlug` 콜백 + `<PublishPanel draft onSlugChange>` (태그와 같은 '값을 그대로 받는' 형태)
+  - `app/globals.css`: `--color-success`/`--color-danger` 토큰(테마별) + `.publish*` 스타일. 입력 필드는 `.editor__field` 를 그대로 재사용
+  - `README.md`: fine-grained PAT 발급 절차(Contents = Read and write), 토큰 보관 주의, 발행 규칙 문서화. `CLAUDE.md`: '발행' 절 추가
+- 파일 변경: `lib/{post-file.ts,github.ts}`(신규), `components/publish-panel.tsx`(신규), `lib/editor-draft.ts`, `components/post-editor.tsx`, `app/globals.css`, `README.md`, `CLAUDE.md`
+- 검증: `npm run typecheck` ✅ / `npm run lint` ✅(경고 0) / `npm run build` ✅ (14 페이지). `/write` First Load 198kB → 200kB, 다른 라우트 103~108kB 그대로
+  - **순수 함수 단위 검증**(`node --experimental-strip-types` + 저장소의 `gray-matter`): `buildPostFile` 결과를 파싱해 `date` 가 문자열(Date 아님), `seriesOrder` 가 number, `tags` 배열, 따옴표·백슬래시 이스케이프, 시리즈 없을 때 두 필드 생략, 본문 앞뒤 개행 정리까지 확인 — **로더(`toPost`)가 기대하는 모양과 정확히 일치**
+  - headless Chrome + CDP 실제 검증:
+    - 제목 입력 → slug 자동 생성 + 경로 안내문 `content/posts/안녕하세요-next-js-입니다.md` 갱신
+    - slug 수동 수정 → 제목을 바꿔도 유지 / slug 를 비우면 다시 자동 생성 ✅
+    - 토큰 없이 발행 → '토큰을 먼저 입력하세요', 제목 없이 발행 → '제목을 입력하세요'(error tone)
+    - **실제 api.github.com 호출**: 잘못된 토큰으로 발행 → 401 → '토큰이 유효하지 않습니다…' ✅
+    - `window.fetch`/`window.confirm` 스텁으로 나머지 분기: ① 기존 파일 있음 + 취소 → PUT 안 나감, '발행을 취소했습니다' ② 승인 → `sha: EXISTINGSHA123` 실린 PUT, '수정했습니다' + 커밋 링크 ③ GET 404 → sha 없는 PUT, '발행했습니다'. PUT body 를 base64 디코드해 frontmatter/본문/`branch: main`/커밋 메시지(`add|update post: {slug}`)까지 확인
+    - 새로고침 → slug·토큰 복원(draft 에 `"slug":"restored-slug"`, `hyeonzip-github-token` 유지), '토큰 지우기' → 입력·localStorage 모두 비움 ✅
+    - 1440/375px 오버플로 0, 다크/라이트 스크린샷(`/tmp/us010-{dark,light,375}.png`)
+- **Learnings for future iterations:**
+  - **순수 규칙 모듈은 `node --experimental-strip-types` 로 직접 돌려볼 수 있다.** `lib/post-file.ts` 는 값 임포트가 없어서(타입 임포트는 strip 단계에서 지워진다) 별도 빌드 없이 실행됐고, 저장소에 이미 있는 `gray-matter` 로 결과를 파싱해 **로더가 기대하는 타입과 대조**했다. 브라우저를 띄우기 전에 이걸 먼저 하면 "발행은 됐는데 글이 안 보인다" 류를 사전에 잡는다. 앞으로 `lib/*.ts` 순수 함수는 이 방식으로 검증할 것(테스트 러너가 없어도 된다).
+  - **네트워크가 필요한 분기는 `window.fetch` 를 CDP 로 스텁하면 전부 검증된다.** 유효한 PAT 없이도 덮어쓰기 confirm → sha 전달 → 성공 메시지까지 실제 컴포넌트 코드로 돌렸고, PUT body 를 디코드해 발행될 파일 자체를 눈으로 봤다. **앱 코드에 테스트용 seam(주입 가능한 fetch, mock 플래그)을 만들지 말 것** — 하네스 쪽에서 덮는 편이 프로덕션 코드가 깨끗하다.
+  - **HTTP 상태 → 사용자 메시지 변환은 API 모듈 안에 두는 게 맞다.** 컴포넌트가 `status === 401` 을 보기 시작하면 호출부마다 규칙이 흩어진다. `publishErrorMessage(error)` 하나로 GitHubError 와 fetch 예외(네트워크 단절)를 같이 받게 하면 `catch` 가 한 줄이 된다.
+  - **`btoa` 는 한글을 못 넘긴다.** Contents API 처럼 base64 를 요구하는 곳은 `new TextEncoder().encode()` → binary string → `btoa` 로 가야 한다. 반대로 디코딩은 `atob` → `Uint8Array.from` → `TextDecoder`.
+  - **'자동 생성하되 수동 수정 가능' 은 state 두 개가 아니라 "빈 값 = 자동" 규칙 하나로 푼다.** `draft.slug || slugify(title)` 이면 '사용자가 손댔는가' 플래그가 필요 없고, 비우면 자동으로 돌아가는 동작까지 공짜다(US-006 의 '토글을 링크로' 와 같은 종류의 단순화).
+  - **frontmatter 의 `date` 는 반드시 따옴표로 감쌀 것.** 안 감싸면 gray-matter 가 `Date` 객체로 파싱해 로더의 정규화 분기(`instanceof Date`)를 타게 된다. 지금은 로더가 양쪽을 다 받지만 발행 쪽에서 문자열로 고정하는 게 왕복이 없다.
+  - 남은 스토리는 US-011~014. 다음은 US-011(Giscus 댓글) 이고, 테마 동기화는 `data-theme` 을 바꾸는 `components/theme-toggle.tsx` 와 giscus iframe 에 `postMessage` 를 보내는 쪽을 이어야 한다 — 테마 값의 단일 출처는 `lib/theme.ts` 이므로 설정 상수도 `lib/giscus.ts` 처럼 별도 모듈에 두면 이 저장소 규칙과 맞는다.
+---
