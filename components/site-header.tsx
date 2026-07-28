@@ -46,6 +46,15 @@ export function SiteHeader() {
           })}
         </nav>
 
+        {/* 소유자용 에디터. 탭(블로그/포트폴리오)과 성격이 달라 네비 밖에 둔다. */}
+        <Link
+          href="/write/"
+          className="site-header__write"
+          data-active={pathname.startsWith('/write') ? 'true' : undefined}
+        >
+          글쓰기
+        </Link>
+
         <ThemeToggle />
       </div>
     </header>

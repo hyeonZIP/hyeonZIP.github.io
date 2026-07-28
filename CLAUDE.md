@@ -90,6 +90,25 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
 `VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
 
+헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
+`.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
+
+## 에디터 (/write)
+
+분할 화면 마크다운 에디터. 상태·임시저장은 전부 클라이언트(`components/post-editor.tsx`)에 있고,
+서버 페이지(`app/write/page.tsx`)는 빌드 타임에 아는 값(기존 시리즈명 → `<datalist>`)만 props 로 내려준다.
+
+- **임시저장 키·스키마는 `lib/editor-draft.ts` 단일 출처**(`DRAFT_STORAGE_KEY`/`PostDraft`/`readDraft`/`writeDraft`/`clearDraft`).
+  `PostDraft` 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
+- **localStorage 는 첫 렌더가 아니라 마운트 후에 읽는다** — 서버 HTML 과 달라지면 hydration 이 깨진다.
+  복원(`restored`) 전에는 저장하지 않는다. 안 그러면 빈 draft 가 저장본을 덮어쓴다.
+- `seriesOrder` 는 입력 도중 빈 값이 될 수 있어 draft 에 **문자열**로 담는다. frontmatter 로 낼 때 숫자로 변환할 것.
+- 프리뷰 입력은 `useDeferredValue` 로 미룬다(키 입력마다 마크다운 파서를 돌리지 않기 위해).
+- **좁은 화면 탭 전환은 CSS 로 한다**: `.editor__split[data-pane]` + `@media (max-width: 900px)`.
+  두 패널 모두 DOM 에 남아 넓은 화면에서는 탭 state 가 아무 영향이 없다.
+- `.editor` 는 본문 폭(`--content-width`)보다 넓어야 해서 `--wide-width` + 음수 `margin-inline` 으로 부모를 벗어난다.
+  같은 게 필요한 화면은 이 패턴을 재사용할 것.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고

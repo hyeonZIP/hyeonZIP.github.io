@@ -88,7 +88,11 @@
   --font-size-2xl: 2rem;
 
   --content-width: 768px;
+  /* 에디터처럼 본문 폭을 넘어야 하는 화면이 쓰는 최대 폭 */
+  --wide-width: 1440px;
   --header-height: 60px;
+
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --transition-fast: 120ms ease;
 }
@@ -185,6 +189,7 @@ a {
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   font-weight: 600;
+  white-space: nowrap;
   color: var(--color-text-muted);
   transition:
     color var(--transition-fast),
@@ -199,6 +204,50 @@ a {
 .site-nav__link[data-active='true'] {
   color: var(--color-accent);
   background: var(--color-accent-soft);
+}
+
+.site-header__write {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.site-header__write:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* 활성 상태. hover 뒤에 와야 강조가 지워지지 않는다. */
+.site-header__write[data-active='true'],
+.site-header__write[data-active='true']:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* 좁은 화면에서는 여백을 줄여 헤더 한 줄을 유지한다
+   (항목이 늘어나면 여기 값도 다시 확인할 것). */
+@media (max-width: 560px) {
+  .site-header__inner {
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+  }
+
+  .site-nav {
+    gap: var(--space-1);
+  }
+
+  .site-nav__link {
+    padding: var(--space-2);
+  }
 }
 
 /* ── 테마 토글 ────────────────────────────────────────────── */
@@ -737,7 +786,7 @@ a.series-box__name:hover {
 
 /* 인라인 코드 */
 .markdown code {
-  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9em;
 }
 
@@ -793,7 +842,7 @@ a.series-box__name:hover {
 
 .codeblock__lang {
   margin-right: auto;
-  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
@@ -909,4 +958,192 @@ a.series-box__name:hover {
 
 .hljs-strong {
   font-weight: 700;
+}
+
+/* ── 에디터 (/write) ──────────────────────────────────────────
+   본문 폭(--content-width)보다 넓어야 분할 화면이 쓸모 있다.
+   부모(.site-main)가 뷰포트 가운데 정렬이므로 음수 margin 으로 폭만 넓힌다. */
+
+.editor {
+  --editor-width: min(var(--wide-width), calc(100vw - 2 * var(--space-6)));
+  width: var(--editor-width);
+  margin-inline: calc((100% - var(--editor-width)) / 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.editor__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.editor__meta-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.editor__field {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.editor__field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.editor__field:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  background: var(--color-bg-elevated);
+}
+
+.editor__field--title {
+  font-size: var(--font-size-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.editor__field--order {
+  flex: 0 0 120px;
+}
+
+.editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.editor__tabs {
+  display: none;
+  gap: var(--space-2);
+}
+
+.editor__tab {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.editor__tab:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* 활성 탭. hover 뒤에 와야 강조가 지워지지 않는다. */
+.editor__tab[data-active='true'],
+.editor__tab[data-active='true']:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.editor__status {
+  margin: 0 auto 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.editor__reset {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.editor__reset:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.editor__split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  /* 헤더/메타 영역을 뺀 나머지를 채운다. */
+  min-height: max(420px, calc(100vh - 320px));
+}
+
+.editor__source,
+.editor__preview {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  padding: var(--space-5);
+}
+
+.editor__source {
+  resize: none;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  tab-size: 2;
+}
+
+.editor__source::placeholder {
+  color: var(--color-text-muted);
+}
+
+.editor__source:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.editor__preview {
+  overflow: auto;
+  background: var(--color-bg-elevated);
+}
+
+.editor__preview-title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* 좁은 화면: 분할 대신 작성/프리뷰 탭 전환 */
+@media (max-width: 900px) {
+  .editor__tabs {
+    display: flex;
+  }
+
+  .editor__split {
+    grid-template-columns: 1fr;
+  }
+
+  .editor__split[data-pane='write'] .editor__preview,
+  .editor__split[data-pane='preview'] .editor__source {
+    display: none;
+  }
 }
