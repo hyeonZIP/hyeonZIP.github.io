@@ -226,8 +226,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 14,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "US-013 이 만들어 둔 최소 구현(app/portfolio/[slug]/page.tsx)에 헤더를 채웠다. 라우트/generateStaticParams/generateMetadata·본문 렌더러(renderMarkdown + <MarkdownContent>)는 이미 있어서 이번 변경은 헤더 3줄(기간·기술 스택 칩·외부 링크 버튼) + CSS 다. 기술 스택 칩은 목록 카드와 같은 components/tech-chips.tsx 를 그대로 재사용(표시 전용이라 링크 중첩 문제 없음). 외부 링크는 새 components/portfolio-links.tsx — 버튼 라벨을 컴포넌트가 정하지 않고 로더(lib/portfolio.ts)의 LINK_LABELS 가 편 {key,label,url} 을 그대로 그린다(키 이름 해석 지점이 두 곳이 되지 않게). 외부 도메인이라 next/link 가 아니라 <a target=_blank rel='noopener noreferrer'>. 헤더는 .post-header 를 재사용하지 않고 .portfolio-header(flex+gap) 를 새로 뒀다 — 칩·링크 줄이 더 있어 margin 조합보다 gap 이 단순하고, .page-title 의 아래 여백만 0 으로 지운다. headless Chrome + CDP 로 17항목 검증(카드 클릭→상세 이동, 클라이언트 내비게이션 후 헤더 렌더, 제목/기간/요약/칩 4개/링크 2개, href·target·rel, 구분선, 본문 h2 3개·li 4개·raw HTML 이스케이프, 링크 중첩 0, 포트폴리오 탭 활성, hover 규칙, 라이트 테마 토큰 반영, 375px 오버플로 0·flex-wrap, 링크 1개뿐인 두 번째 항목). **라이트 테마 검증은 setAttribute 직후 getComputedStyle 을 읽으면 실패한다** — .portfolio-link 에 background-color transition 이 걸려 있어 t=0 에는 이전 색이 나온다. 400ms 대기 후 #252537 → #f7f8fa 전환 확인."
     }
   ]
 }

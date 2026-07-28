@@ -221,6 +221,11 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
   얻는 게 없고 클라이언트 JS 만 ~8kB 늘어난다(`/portfolio` First Load 111kB → 106kB).
   비율은 CSS `aspect-ratio` 가 잡는다. `@next/next/no-img-element` 는 그래서 그 줄에서만 끈다.
 - 썸네일이 없으면 제목 첫 글자 플레이스홀더를 그린다(`.portfolio-card__placeholder`).
+- 상세(`app/portfolio/[slug]/page.tsx`)의 외부 링크 버튼은 `components/portfolio-links.tsx` 다.
+  **표시 이름을 여기서 정하지 말 것** — 로더의 `LINK_LABELS` 가 단일 출처라 새 링크 종류는 거기에 추가한다.
+  외부 도메인이라 `next/link` 가 아니라 `<a target="_blank" rel="noopener noreferrer">` 다.
+- 상세 헤더는 `.post-header` 가 아니라 `.portfolio-header`(flex + gap)다. 칩·링크 줄이 더 있어서
+  `.page-title` 의 아래 여백을 `.portfolio-header .page-title` 에서 0 으로 지운다.
 
 ## npm audit
 

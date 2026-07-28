@@ -58,6 +58,10 @@ Started: Tue Jul 28 15:59:50 KST 2026
 - **마운트 시점에 나가는 요청은 `Page.addScriptToEvaluateOnNewDocument` 로만 잡을 수 있다.** `Runtime.evaluate` 로 `window.fetch` 를 덮으면 이미 effect 가 끝난 뒤다. 스텁 DB 를 localStorage 에 두면 내비게이션·새로고침을 건너도 시나리오가 이어진다. **이 주입은 CDP 세션에 묶여 있어 WebSocket 을 새로 붙이면 사라진다.**
 - **`Page.captureScreenshot` 의 `clip` 은 문서 좌표다.** `getBoundingClientRect()` 에 `scrollX/scrollY` 를 더하지 않으면 빈 이미지가 나온다.
 - **'외부 요청 0건' 을 단언할 때는 호스트로 필터링할 것.** Next 가 링크 프리페치로 `*.txt?_rsc=` 를 여러 건 부르므로 `fetch 호출 수 === 0` 은 항상 실패한다.
+- **CSS `transition` 이 걸린 속성은 상태를 바꾼 직후 `getComputedStyle` 로 읽으면 이전 값이 나온다.** 이 저장소의 인터랙티브 요소는 대부분 `transition: background-color/border-color/color var(--transition-fast)` 를 갖는다. 테마 전환·hover 검증은 duration 보다 길게(400ms 정도) 기다린 뒤 읽을 것 — "값이 안 바뀐다" 는 대개 코드가 아니라 측정 시점 문제다.
+- **선행 스토리는 링크가 404 나지 않을 최소 페이지를 먼저 만들고, 남은 범위를 그 파일 주석에 적어 둔다.** 다음 반복이 PRD 를 다시 해석하지 않고 이어받는다(US-013 → US-014 가 그 예). 범위를 다 채우면 그 주석은 지운다.
+- **외부 도메인 링크는 `next/link` 가 아니라 `<a target="_blank" rel="noopener noreferrer">`.** `noreferrer` 만으로는 구형 브라우저에서 `window.opener` 가 남는다.
+- **공용 텍스트 클래스(`.page-title` 등)를 `gap` 을 쓰는 flex 컨테이너에 넣으면 여백이 이중으로 벌어진다.** 공용 클래스를 고치지 말고 **컨테이너 스코프에서만** 지울 것(`.portfolio-header .page-title { margin-bottom: 0 }`).
 - **`next/image` 를 쓰지 말 것.** `images.unoptimized: true` 라 최적화가 꺼져 있어 `<img>` 와 결과가 같은데 클라이언트 JS 만 ~8kB 늘어난다(US-013 에서 `/portfolio` 111kB → 106kB). `<img>` + CSS `aspect-ratio` 를 쓰고 `@next/next/no-img-element` 는 **그 줄에서만** 이유 주석과 함께 끈다.
 - **칩은 링크 여부로 성격이 갈린다**: 링크 칩(`.tag-chip`)은 카드 `<Link>` **바깥**에 둬야 하고(중첩 금지), 표시 전용 칩(`.tech-chip`)은 안에 둬도 된다. 새 칩을 만들 때 먼저 정할 것 — 마크업 위치가 달라진다.
 - **fs 비의존 모듈 분리는 *실제 클라이언트 소비자* 가 생겼을 때 한다.** 미리 쪼개면 소비자 없는 모듈만 늘어난다(`lib/posts.ts` 도 US-004 엔 한 파일, US-006 에서 분리 + 재수출). `lib/portfolio.ts` 는 클라이언트 필터 뷰가 없어 한 파일로 뒀다.
@@ -490,4 +494,37 @@ Started: Tue Jul 28 15:59:50 KST 2026
   - **칩은 링크 여부로 성격이 갈린다.** 태그 칩(`.tag-chip`, 링크 → 카드 `<Link>` 바깥 필수, 액센트색)과 기술 칩(`.tech-chip`, 표시 전용 → `<Link>` 안 OK, 중립 외곽선). 새 칩을 만들 때 이 둘 중 어느 쪽인지 먼저 정할 것 — 마크업 위치가 달라진다.
   - CDP 검증에서 **`img.naturalWidth > 0`** 은 "src 가 맞다" 를 넘어 "파일이 실제로 서빙된다" 까지 잡아준다. `public/` 경로 오타는 DOM grep 으로는 안 보인다.
   - 남은 스토리는 US-014(포트폴리오 상세) 하나다. `app/portfolio/[slug]/page.tsx` 가 이미 `generateStaticParams` + 마크다운 본문까지 그리고 있으니 **헤더에 기간 + `<TechChips>` + `item.links.map()` 버튼만 얹으면 된다**. 링크 버튼 CSS 는 새로 만들어야 하고(`.view-nav__link`/`.site-header__write` 가 참고할 만한 pill 스타일), 외부 링크이므로 `target="_blank" rel="noreferrer"` 를 붙일 것.
+---
+
+## 2026-07-28 17:55 KST - US-014
+- 포트폴리오 상세 페이지 헤더 완성 (제목 / 기간 / 요약 / 기술 스택 칩 / 외부 링크 버튼).
+  US-013 이 남겨둔 최소 구현에 헤더만 얹는 작업이라 라우트·`generateStaticParams`·`generateMetadata`·
+  본문 렌더러(`renderMarkdown` + `<MarkdownContent>`)는 그대로 두고 헤더 3줄과 CSS 만 추가했다.
+  - `components/portfolio-links.tsx`(신규): 외부 링크 버튼 목록. 로더가 편 `{ key, label, url }` 을 `.map` 만 한다 —
+    **버튼 라벨을 컴포넌트가 정하지 않는다**(`LINK_LABELS` 가 단일 출처). 외부 도메인이라 `next/link` 가 아니라
+    `<a target="_blank" rel="noopener noreferrer">`
+  - `app/portfolio/[slug]/page.tsx`: `<header className="portfolio-header">` 에 기간 + `<TechChips>`(목록 카드와 같은 컴포넌트 재사용) + `<PortfolioLinks>`
+  - `app/globals.css`: `.portfolio-header`(flex + gap + 하단 구분선), `.portfolio-header__period`, `.portfolio-links`(flex-wrap), `.portfolio-link`(pill, `--radius-full`) + hover/arrow
+  - `CLAUDE.md` '포트폴리오' 절에 링크 버튼 · 헤더 클래스 규칙 추가
+- 파일 변경: `components/portfolio-links.tsx`(신규), `app/portfolio/[slug]/page.tsx`, `app/globals.css`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+- 검증: `npm run typecheck` ✅ / `npm run lint` ✅(경고 0) / `npm run build` ✅ (16 페이지, `/portfolio/[slug]` 103kB — 서버 컴포넌트만 늘어서 First Load 변화 없음)
+  - headless Chrome + CDP **17항목 전부 통과**: 카드 클릭 → 상세 이동 / 클라이언트 내비게이션 후 헤더 렌더 /
+    제목·기간·요약 / 기술 스택 칩 4개 / 외부 링크 2개(GitHub·데모) / `href` 정확 / `target=_blank` + `rel` 에 noopener·noreferrer /
+    헤더 구분선 1px / 본문 `h2` 3개·`li` 4개 + raw HTML 이스케이프 / **`a` 안의 `a` = 0** / '포트폴리오' 탭 활성 /
+    `.portfolio-link:hover` 규칙 존재 / 라이트 테마 토큰 반영 / 375px 오버플로 0 + `flex-wrap: wrap` / 링크 1개뿐인 두 번째 항목
+  - 스크린샷 `/tmp/pf-detail.png`
+- **Learnings for future iterations:**
+  - **CSS `transition` 이 걸린 속성은 `setAttribute` 직후 `getComputedStyle` 로 읽으면 이전 값이 나온다.**
+    `data-theme` 을 바꾸고 곧바로 `backgroundColor` 를 읽어 "라이트 테마가 안 먹는다" 로 오판했다(둘 다 `rgb(37,37,55)`).
+    400ms 대기 후 다시 읽으니 `#252537 → #f7f8fa`. **테마·hover 검증은 transition duration 보다 길게 기다릴 것**
+    (또는 검증용으로 `transition: none` 을 주입). CDP 검증에서 "값이 안 바뀐다" 는 대개 코드가 아니라 측정 시점 문제다.
+  - **선행 스토리가 남긴 "최소 구현 + TODO 주석"은 그대로 이어받는 게 가장 싸다.** US-013 이 라우트·본문까지 만들어 두고
+    주석으로 US-014 범위를 못 박아 둔 덕에 이번 변경이 헤더 + CSS 로 끝났다. 다음에도 **링크가 404 나지 않을 최소 페이지를
+    먼저 만들고 남은 범위를 주석에 적어 둘 것** — 범위를 코드 옆에 적으면 다음 반복이 PRD 를 다시 해석하지 않는다.
+  - **상세 헤더를 목록/포스트와 무조건 공유하지 말 것.** `.post-header`(제목+날짜+태그)는 `margin` 조합이지만
+    포트폴리오 헤더는 줄이 5개라 `flex` + `gap` 이 단순하다. 대신 `.page-title` 처럼 자체 `margin-bottom` 을 가진
+    공용 클래스를 넣으면 gap 과 이중으로 벌어지므로 **컨테이너 스코프에서만 여백을 지운다**(`.portfolio-header .page-title`).
+  - **`rel` 은 `noreferrer` 만이 아니라 `noopener noreferrer` 둘 다 쓴다.** 구형 브라우저에서 `noreferrer` 만으로는
+    `window.opener` 가 남는다. 외부 링크를 새 탭으로 여는 UI 를 또 만들면 이 조합을 그대로 복사할 것.
+  - **PRD 의 모든 스토리가 `passes: true` 가 됐다.** 다음 반복은 새 스토리를 추가하지 않는 한 할 일이 없다.
 ---

@@ -2,13 +2,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { MarkdownContent } from '@/components/markdown-content';
+import { PortfolioLinks } from '@/components/portfolio-links';
+import { TechChips } from '@/components/tech-chips';
 import { renderMarkdown } from '@/lib/markdown';
 import { getAllPortfolioSlugs, getPortfolioBySlug } from '@/lib/portfolio';
-
-/**
- * 카드 링크가 404 나지 않도록 한 최소 구현이다.
- * 기간·기술 스택 칩·외부 링크 버튼을 갖춘 상세 헤더는 US-014 몫.
- */
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -33,11 +30,15 @@ export default async function PortfolioDetailPage({ params }: PageProps) {
 
   return (
     <article>
-      <header className="post-header">
+      <header className="portfolio-header">
         <h1 className="page-title">{item.title}</h1>
+        {item.period && <p className="portfolio-header__period">{item.period}</p>}
         {item.summary && <p className="page-description">{item.summary}</p>}
+        <TechChips items={item.techStack} label={`${item.title} 기술 스택`} />
+        <PortfolioLinks links={item.links} />
       </header>
 
+      {/* 본문은 포스트 상세와 같은 렌더러를 쓴다(lib/markdown.ts 단일 진입점). */}
       <MarkdownContent html={renderMarkdown(item.content)} />
     </article>
   );

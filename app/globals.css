@@ -912,6 +912,71 @@ a.series-box__name:hover {
   padding-top: var(--space-2);
 }
 
+/* ── 포트폴리오 상세 헤더 ─────────────────────────────────── */
+
+/* .post-header 와 같은 '제목 블록 + 구분선' 이지만 칩·링크 줄이 더 있어 gap 으로 묶는다. */
+.portfolio-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* .page-title 의 아래 여백은 gap 과 겹치므로 여기서만 지운다. */
+.portfolio-header .page-title {
+  margin-bottom: 0;
+}
+
+.portfolio-header__period {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.portfolio-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portfolio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.portfolio-link:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.portfolio-link__arrow {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.portfolio-link:hover .portfolio-link__arrow {
+  color: var(--color-accent);
+}
+
 /* ── 마크다운 본문 ────────────────────────────────────────── */
 
 .markdown {
