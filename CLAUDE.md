@@ -46,6 +46,26 @@ state 는 hydration 이후에나 맞춰져서 첫 페인트에 깜빡인다.
 공용 컴포넌트는 루트 `components/`, 유틸은 루트 `lib/` 에 두고 `@/` 별칭으로 임포트한다
 (`app/` 하위에 두면 라우트로 오인되기 쉽다).
 
+## 마크다운 렌더링
+
+`lib/markdown.ts` 의 `renderMarkdown(source) => htmlString` 이 단일 진입점이다
+(unified: remark-parse → remark-gfm → remark-rehype → rehype-highlight → 커스텀 `rehypeCodeWindow` → rehype-stringify).
+fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에서 호출할 수 있다.
+
+- **빌드 타임 렌더 페이지**: 서버 컴포넌트에서 `renderMarkdown()` 을 호출하고 `<MarkdownContent html={...} />` 에 넘긴다
+- **브라우저 실시간 렌더**(에디터 프리뷰): `<MarkdownPreview source={...} />`. 이 경로만 파서가 클라이언트 번들에 포함된다
+
+`MarkdownContent` 는 클라이언트 컴포넌트지만 **`lib/markdown.ts` 를 임포트하면 안 된다** —
+임포트하는 순간 unified/highlight.js 전체(~90kB)가 클라이언트 번들에 끌려온다.
+그래서 복사 버튼 라벨은 의존성 없는 `lib/codeblock.ts` 에 따로 두고 양쪽이 공유한다.
+
+코드블럭 마크업(`.codeblock` > `.codeblock__bar` + `<pre>`)은 rehype 플러그인이 HTML 문자열로 만들기 때문에
+복사 버튼은 React 노드가 아니다. 클릭은 `MarkdownContent` 의 **이벤트 위임**(`[data-copy]`)으로 처리하고
+라벨은 DOM 을 직접 갱신한다. 마크업 클래스명을 바꾸면 이 핸들러도 같이 고쳐야 한다.
+
+`remark-raw` 를 쓰지 않으므로 마크다운 안의 raw HTML 은 이스케이프된다(에디터 입력 XSS 방지). 의도된 동작이다.
+문법 하이라이팅 색은 `--code-*` CSS 변수로 테마별 정의 → highlight.js 의 `.hljs-*` 클래스에 매핑돼 있다.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고
