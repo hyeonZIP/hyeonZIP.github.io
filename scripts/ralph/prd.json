@@ -112,8 +112,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "/series/ 는 /tags/ 와 동일한 구조(빌드 타임 데이터 + `useSearchParams()` + `<Suspense fallback=선택 없음 화면>`). 시리즈 요약은 lib/posts.ts 의 getAllSeries() → { series, count, updatedAt } 최근 업데이트순. 시리즈 내부 정렬 규칙(bySeriesOrder/postsInSeries)은 클라이언트 필터가 정렬하므로 fs 비의존 lib/series.ts 로 옮겼고 lib/posts.ts 가 그걸 쓴다. 글 목록은 시리즈를 골랐을 때만 그려 시리즈 미소속 글이 어떤 상태에서도 안 나온다. 블로그 탭 안 보기 전환은 components/blog-views-nav.tsx(current prop, 서버 컴포넌트). 두 번째 시리즈 샘플 포스트 2개 추가. headless Chrome + CDP 로 클릭/재클릭 해제/새로고침 유지/상세→시리즈 링크까지 실제 검증함."
     },
     {
       "id": "US-008",
