@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { Comments } from '@/components/comments';
 import { MarkdownContent } from '@/components/markdown-content';
 import { SeriesBox } from '@/components/series-box';
 import { TagChips } from '@/components/tag-chips';
@@ -31,22 +32,26 @@ export default async function PostPage({ params }: PageProps) {
   const series = await getSeriesNavigation(slug);
 
   return (
-    <article>
-      <header className="post-header">
-        <h1 className="page-title">{post.title}</h1>
-        <time className="post-header__date" dateTime={post.date}>
-          {formatPostDate(post.date)}
-        </time>
-        {post.tags.length > 0 && (
-          <div className="post-header__tags">
-            <TagChips tags={post.tags} />
-          </div>
-        )}
-      </header>
+    <>
+      <article>
+        <header className="post-header">
+          <h1 className="page-title">{post.title}</h1>
+          <time className="post-header__date" dateTime={post.date}>
+            {formatPostDate(post.date)}
+          </time>
+          {post.tags.length > 0 && (
+            <div className="post-header__tags">
+              <TagChips tags={post.tags} />
+            </div>
+          )}
+        </header>
 
-      {series && <SeriesBox navigation={series} />}
+        {series && <SeriesBox navigation={series} />}
 
-      <MarkdownContent html={renderMarkdown(post.content)} />
-    </article>
+        <MarkdownContent html={renderMarkdown(post.content)} />
+      </article>
+
+      <Comments />
+    </>
   );
 }

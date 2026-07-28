@@ -45,6 +45,25 @@ npm run build      # 정적 빌드 → out/
 - frontmatter 는 `title` / `date`(발행 시점의 오늘) / `description` / `tags` / `series?` / `seriesOrder?` 로 생성된다
 - 같은 slug 파일이 이미 있으면 덮어쓸지 확인한 뒤 기존 파일의 sha 로 수정 커밋을 만든다(= 기존 글 수정)
 
+## 댓글 (Giscus)
+
+포스트 상세 하단의 댓글은 [giscus](https://giscus.app) — 이 저장소의 **GitHub Discussions** 에 저장된다.
+설정값은 `lib/giscus.ts` 의 `GISCUS_CONFIG` 한 곳에만 있고, 글 ↔ 토론은 **경로(`pathname`)** 로 묶는다
+(`/posts/hello-world/` → 같은 제목의 토론). 사이트 테마를 바꾸면 위젯 테마도 따라 바뀐다.
+
+`categoryId` 가 비어 있으면 위젯 대신 안내문이 표시된다 — 아래 절차를 끝내야 댓글창이 뜬다.
+
+1. 저장소 → **Settings → General → Features → Discussions** 체크
+2. 저장소 → **Discussions** 탭 → 카테고리 확인. 기본 **Announcements**(형식이 *Announcement*) 를 그대로 쓴다.
+   방문자가 임의로 토론을 못 만드는 형식이어야 giscus 가 글마다 하나씩만 만든다
+3. [github.com/apps/giscus](https://github.com/apps/giscus) 설치 → **Only select repositories** → `hyeonZIP.github.io`
+4. [giscus.app](https://giscus.app) 에서 저장소 `hyeonZIP/hyeonZIP.github.io` 입력 →
+   매핑은 **경로(pathname)**, 카테고리는 **Announcements** 선택 → 아래 생성된 스크립트에서
+   `data-repo-id` / `data-category-id` 값을 복사
+5. `lib/giscus.ts` 의 `repoId` / `categoryId` 에 붙여넣고 커밋 (repoId 는 이미 채워져 있다)
+
+값은 공개 식별자라 저장소에 그대로 커밋해도 된다(비밀이 아니다).
+
 ## 배포
 
 `main` 브랜치에 push 하면 `.github/workflows/deploy.yml` 이 typecheck → lint → build 후

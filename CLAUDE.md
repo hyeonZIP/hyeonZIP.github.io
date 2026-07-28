@@ -141,6 +141,21 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 - 본문은 UTF-8 → base64 로 인코딩한다. `btoa(content)` 는 한글에서 깨지므로 `TextEncoder` 를 거칠 것.
 - PAT 는 이 브라우저의 localStorage 에만 있다. 발급 절차와 주의사항은 README 에 있다.
 
+## 댓글 (Giscus)
+
+포스트 상세 하단의 `components/comments.tsx` 가 `<script src="giscus.app/client.js">` 를 DOM 에 직접 넣는다
+(giscus 는 data-* 속성으로만 설정을 받아서 React 노드로 표현할 수 없다).
+설정값·속성·메시지는 전부 **`lib/giscus.ts` 단일 출처**다(`GISCUS_CONFIG` / `giscusAttributes` / `giscusThemeMessage` /
+`isGiscusConfigured`). 컴포넌트는 giscus 의 옵션 이름을 몰라야 한다.
+
+- **`categoryId` 가 비면 스크립트를 넣지 않고 안내문을 그린다.** id 없이 위젯을 띄우면 giscus 가 에러 iframe 만 그린다.
+  Discussions 활성화 + giscus 앱 설치 절차는 README 에 있다(코드로 자동화 불가).
+- **테마 동기화는 토글 컴포넌트와 연결하지 말고 `MutationObserver` 로 `<html data-theme>` 을 관찰한다.**
+  테마의 단일 출처가 DOM 속성이므로, 테마를 바꾸는 주체가 늘어도 이 코드는 그대로다.
+  `postMessage` 의 targetOrigin 은 `GISCUS_ORIGIN` 으로 고정할 것(`'*'` 금지).
+- **`usePathname()` 을 effect 의존성에 둔다.** 매핑이 `pathname` 이라 클라이언트 내비게이션으로 다른 글에 가면
+  위젯을 다시 만들어야 한다. cleanup 에서 `container.replaceChildren()` 로 이전 iframe 을 지운다.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고

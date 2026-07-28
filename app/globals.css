@@ -648,6 +648,31 @@ a.series-box__name:hover {
   color: var(--color-accent);
 }
 
+/* ── 댓글 (Giscus) ────────────────────────────────────────── */
+
+.comments {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.comments__title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+/* giscus 설정 전에 보이는 안내문. 위젯이 뜨면 이 자리는 iframe 이 차지한다. */
+.comments__notice {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-muted);
+}
+
 /* ── 시리즈 뷰의 카드 목록 ────────────────────────────────── */
 
 .series-list {
