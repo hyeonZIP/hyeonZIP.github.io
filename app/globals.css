@@ -318,6 +318,22 @@ a {
   letter-spacing: -0.02em;
 }
 
+/* 제목 줄 우측에 동작 버튼(PDF 저장 등)을 놓는 줄.
+   버튼이 인쇄에서 빠져도(.print-hide) 제목만 남은 같은 줄이라 여백이 흔들리지 않는다. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+/* .page-title 의 아래 여백은 이 줄의 margin 과 겹치므로 여기서만 지운다. */
+.page-header .page-title {
+  margin-bottom: 0;
+}
+
 .page-description {
   margin: 0;
   color: var(--color-text-muted);
@@ -1951,8 +1967,10 @@ a.series-box__name:hover {
   }
 
   /* 화면에만 있는 것들. 특이도가 더 높은 규칙(.blog-layout > .blog-sidebar 등)도
-     확실히 덮도록 !important 를 쓴다. */
+     확실히 덮도록 !important 를 쓴다.
+     푸터(© hyeonZIP)도 사이트 껍데기라 뺀다 — 이력서 PDF 마지막 줄에 저작권 표시가 남지 않아야 한다. */
   .site-header,
+  .site-footer,
   .theme-toggle,
   .print-hide,
   .comments,

@@ -195,6 +195,20 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
 - **조건부 렌더라 페이지에 없는 요소·본문에 없는 태그의 CSS 규칙은 임시 노드를 심어 확인한다**
   (`document.createElement` → class 부여 → `getComputedStyle` → `remove()`).
   `content/posts/*.md` 에는 **링크가 하나도 없어** `.markdown a` 를 셀렉터로 못 찾는다.
+- **조상이 `display: none` 이면 자손의 computed `display` 는 그대로다.** `getComputedStyle(자손).display` 로
+  '숨겨졌나' 를 단언하면 **항상 실패**한다(`.site-header` 를 숨겨도 `.site-nav` 는 `flex` 로 읽힌다).
+  렌더 여부는 **rect(`width`/`height` 가 0)** 로 본다. 반대로 `display:none` 인 요소 자신은 rect 가 전부 0이라
+  좌표 단언을 조용히 통과시킨다 — 두 함정이 짝이다.
+- **`out/` 의 HTML 을 고쳐 만든 변이는 React 가 hydration 에서 되돌린다.** 정적 HTML 에서 노드를 지워도
+  RSC payload 에 남아 있어 마운트 후 다시 그려진다 — 그때 나오는 실패는 hydration 부작용이지 그 변이의 검출이 아니다.
+  **마크업·컴포넌트 변이는 소스를 고치고 재빌드**할 것(CSS 규칙 변이만 `out/_next/static/css/*.css` 직접 수정이 유효하다).
+- **'용지에서 잘리지 않는가' 는 A4 폭을 여러 개로 재현해 본다.** `Emulation.setDeviceMetricsOverride` 로
+  794px(A4 210mm) · 718px(1cm 여백) · 624px(1in 여백) 세 폭에서 `scrollWidth <= clientWidth` 와
+  **`.site-main` 하위 모든 가시 요소의 `right <= clientWidth`** 를 같이 단언한다. 후자가 없으면
+  `overflow` 가 잘린 채로 통과한다.
+- **제목 줄에 동작 버튼을 붙이는 재사용 클래스는 `.page-header`** 다(`제목 | 버튼` flex 한 줄).
+  `.page-title` 의 아래 여백은 **컨테이너 스코프에서만** 지운다(`.portfolio-header .page-title` 과 같은 규칙) —
+  공용 클래스를 고치면 다른 페이지 여백이 같이 무너진다.
 
 ---
 
@@ -358,4 +372,43 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
     포트폴리오 상세의 **외부 링크 URL 노출**과 **코드블럭 줄바꿈**은 US-006 범위라 이번 블록에 넣지 않았다.
   - **푸터(`.site-footer`)는 숨기지 않았다** — AC 의 숨김 목록에 없어서다. 인쇄물 마지막 줄에 `© hyeonZIP` 이 남는다.
     US-005 의 인쇄 미리보기 확인에서 거슬리면 그때 `.print-hide` 를 달거나 숨김 목록에 추가할 것(규칙은 이미 한 곳에 있다).
+---
+
+## 2026-08-05 - US-005
+- `/resume/` 제목 줄에 `<PrintButton />` 을 배치했다. US-004 가 만든 인쇄 규칙의 **첫 소비자**라
+  페이지 쪽 코드는 버튼 한 줄 + 제목 줄 레이아웃뿐이고, 인쇄물의 모양은 여전히 `@media print` 한 곳에 있다.
+- 파일 변경:
+  - `app/resume/page.tsx` — `.page-header` 로 `<h1 class="page-title">` + `<PrintButton />` 을 한 줄로 묶음
+  - `app/globals.css` — 공통 텍스트 절에 `.page-header`(+ `.page-header .page-title { margin-bottom: 0 }`) 추가,
+    `@media print` 숨김 목록에 `.site-footer` 추가
+  - `CLAUDE.md` — 인쇄 절(숨김 목록에 푸터 / `.page-header` 배치 / 페이지는 인쇄를 모른다),
+    이력서 절(제목 줄 구성 / `--resume-period-width` 의 A4 예산)
+- **푸터를 인쇄 숨김 목록에 넣었다.** US-004 는 AC 목록에 없어 남겨뒀지만, US-005 의 AC 는 '이력 내용만 남는다' 다 —
+  이력서 PDF 마지막 줄에 `© hyeonZIP` 이 남는 건 그 문구와 어긋난다. 규칙은 이미 한 곳이라 한 줄 추가로 끝났고
+  US-006(포트폴리오 인쇄)에도 같이 적용된다.
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. `/resume` 120 B → **305 B** / First Load 103kB
+    (US-004 가 예측한 수치와 정확히 일치). 다른 페이지 수치 변화 없음
+  - **CDP 52건 전부 통과** — 화면(버튼 존재·라벨·`.print-hide`·제목과 세로 중심 동일·제목 오른쪽·클릭 시 `window.print()` 1회),
+    다크 테마인 채로 print 에뮬레이션(흰 배경·검은 글자·헤더/네비/토글/PDF버튼/푸터 안 보임·7개 섹션과 9개 항목은 남음·
+    `.resume-section`/`.resume-entry` break-inside avoid·`.site-main` 폭 해제·인쇄용 토큰 색),
+    A4 3종 폭(794/718/624px)에서 가로 스크롤 0 + 넘치는 요소 0, light 테마 동일,
+    `screen` 복귀 후 화면 원상태(규칙 누출 없음). 인쇄 미리보기 스크린샷 `/tmp/us005-resume-print.png`
+  - **변이 12종 전부 검출**: 소스 변이 2종(`<PrintButton />` 제거 → 하네스 크래시 / `.print-hide` 제거 → 3건)은 재빌드해서,
+    CSS 변이 10종(`.page-header` 평평·title 여백 복원·푸터/헤더 숨김 제거·break-inside 제거·`.site-main` 해제 제거·
+    기간 열 620px 로 A4 넘침·`@media print` 밖 누출)은 빌드 산출물 직접 수정으로.
+- **Learnings for future iterations:**
+  - **`out/` HTML 을 고친 변이는 React 가 hydration 에서 되돌린다.** `<button>` 을 지웠는데 하네스가 통과하길래
+    "검사가 허술한가" 싶었지만, RSC payload 에 남아 있어 마운트 후 다시 그려진 것이었다(대신 hydration mismatch 때문에
+    **엉뚱한 검사 3건**이 실패해 '검출된 것처럼' 보였다 — 더 나쁘다). 소스를 고쳐 재빌드하니 바로 크래시로 잡혔다.
+    **CSS 규칙 변이만 산출물 직접 수정이 유효하다**(US-004 의 방식은 CSS 전용이었기 때문에 맞았다).
+  - **`display: none` 은 조상에만 걸리고 자손의 computed 값은 안 바꾼다.** `.site-header` 를 숨긴 뒤
+    `getComputedStyle(.site-nav).display === 'none'` 을 단언해 유일한 FAIL 이 났다 — 코드가 아니라 단언이 틀렸다.
+    숨김 여부는 **자기 자신의 computed display** 로, 렌더 여부는 **rect** 로 본다.
+  - **A4 잘림은 폭을 3종으로 재현하고 요소별 `right` 까지 본다.** `scrollWidth <= clientWidth` 만 보면
+    `overflow: hidden` 이나 잘린 그리드를 통과시킨다. 기간 열을 620px 로 키운 변이가 이걸 실제로 잡았다
+    (`.resume-entry` 는 `148px 1fr` 이라 A4 1in 여백 기준 624px 에서도 본문 열이 437px 남는다).
+  - **US-006 이 받아갈 것**: `.page-header` 를 그대로 재사용하면 `/portfolio/` 목록의 제목 줄이 끝난다.
+    상세는 `.portfolio-header`(세로 flex)라 제목 줄만 `.page-header` 로 감싸거나 버튼을 링크 줄에 붙이는 판단이 필요하다.
+    푸터는 이미 숨겨져 있고, 남은 건 AC 의 **`.portfolio-grid` 1열 펴기 · 외부 링크 URL 노출 · 코드블럭 줄바꿈** 3가지다.
 ---

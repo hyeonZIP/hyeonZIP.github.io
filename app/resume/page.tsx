@@ -1,3 +1,4 @@
+import { PrintButton } from '@/components/print-button';
 import { ResumeSection } from '@/components/resume-section';
 import { getResume, resumeSections } from '@/lib/resume';
 
@@ -16,7 +17,12 @@ export default async function ResumePage() {
 
   return (
     <>
-      <h1 className="page-title">Resume</h1>
+      {/* PDF 저장은 인쇄 대화상자를 여는 것뿐이라 이 페이지는 인쇄에 대해 아무것도 모른다 —
+          인쇄물의 모양은 globals.css 의 @media print 한 곳이 정한다. */}
+      <div className="page-header">
+        <h1 className="page-title">Resume</h1>
+        <PrintButton />
+      </div>
       <p className="page-description">이력과 활동 기록</p>
 
       {sections.length === 0 ? (
