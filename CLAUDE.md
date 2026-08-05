@@ -91,6 +91,12 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
 `VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
 
+블로그 뷰 우측의 태그·시리즈 목록은 `components/blog-sidebar.tsx` 다. `tags`/`series` 만 받는
+**순수 표현 서버 컴포넌트**라 세 뷰에 모두 붙여도 클라이언트 번들이 늘지 않는다(`/` First Load 107kB 유지).
+**현재 선택 항목을 강조하지 않는 게 의도**다 — `useSearchParams()` 를 쓰는 순간 클라이언트 컴포넌트가 되고,
+그러면 `lib/posts.ts` 를 임포트할 수 없다는 제약까지 따라온다(타입·href 는 `lib/tags.ts`/`lib/series.ts` 에서만 가져온다).
+정렬은 `getAllTags()`/`getAllSeries()` 가 준 순서를 그대로 쓰고 **컴포넌트에서 다시 정렬하지 않는다** — 정렬 규칙의 출처를 하나로 유지한다.
+
 헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
 `.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
 

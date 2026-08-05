@@ -108,6 +108,17 @@ Started: Wed Aug  5 13:24:00 KST 2026
   CDP 에서 `URL.revokeObjectURL` 을 감싸 호출을 세면 확인된다.
 - **파생 값이 두 단계면 `useMemo` 도 두 개로 쪼갠다**(원문→HTML, HTML→치환). 하나로 합치면 매핑만 바뀌어도
   마크다운 파서가 다시 돈다.
+- **소비자가 아직 없는 컴포넌트는 페이지에 임시로 붙여 빌드하고 `out/` 을 단언한 뒤 원복한다.** props 조합을
+  여러 개 나란히 렌더하면 빌드 한 번으로 분기(빈 배열·`null` 반환)를 전부 본다. **Node 의 타입 스트리핑은 JSX 를
+  지원하지 않아** `.tsx` 는 `/tmp` 하네스로 못 부른다 — 그 방법은 `lib/*.ts` 순수 모듈 전용이다.
+- **CSS 클래스 오타는 typecheck·lint·build 를 전부 통과한다.** 새 클래스를 추가하면 headless 에서
+  `getComputedStyle` 이 토큰값(`--space-*`/`--radius-*`/`--color-*`)과 일치하는지 한 번 읽을 것.
+  `data-theme` 을 바꿔 색이 따라 변하는지 보면 하드코딩 여부까지 같이 검증된다.
+- **`:hover` 는 JS 로 걸 수 없다 — CDP `Input.dispatchMouseEvent {type:'mouseMoved'}`** 로 실제 포인터를 옮긴다.
+  `scrollIntoView` 후 `getBoundingClientRect()` 중심 좌표를 쓰고, transition 때문에 400ms 기다린 뒤 읽는다.
+- **정적 네비·목록처럼 '선택 강조만 없으면' 서버 컴포넌트로 남는 UI 는 그렇게 둔다.** `useSearchParams()` 를
+  한 번 쓰면 클라이언트 컴포넌트가 되고 `lib/posts.ts`(node:fs) 임포트 금지 제약까지 딸려온다
+  (`blog-views-nav.tsx` 의 `current` prop, `blog-sidebar.tsx` 의 강조 없음이 같은 선택이다).
 
 ---
 
@@ -237,4 +248,47 @@ Started: Wed Aug  5 13:24:00 KST 2026
     (헤더에 `/tags/` 링크는 없다 — 블로그 탭이 `/` 다. 링크 href 는 `out/write/index.html` 을 grep 해서 확인할 것.)
   - 훅이 상태를 하나 더 들면 반환값만 늘리고 컴포넌트는 그대로 넘기게 두는 게 싸다 —
     `post-editor.tsx` 는 여전히 objectURL 도 revoke 도 모른다.
+---
+
+## 2026-08-05 - US-005 (태그·시리즈 사이드바 컴포넌트)
+- `components/blog-sidebar.tsx` 신설 — 블로그 뷰 우측에 붙을 태그·시리즈 목록.
+  `{ tags: TagCount[]; series: SeriesSummary[] }` 만 받는 **순수 표현 서버 컴포넌트**('use client' 없음, 훅 없음).
+  임포트는 `@/lib/tags`(`tagHref`) + `@/lib/series`(`seriesHref`) 뿐 — `lib/posts.ts` 는 건드리지 않는다.
+  섹션이 비면 미렌더, **둘 다 비면 `null`**. props 순서를 그대로 쓰고 재정렬하지 않는다.
+  선택 항목 강조는 의도적으로 없다(`useSearchParams()` 를 쓰면 클라이언트 컴포넌트가 된다 — PRD 범위 제외).
+- `app/globals.css`: `.blog-sidebar` / `__title` / `__list` / `__item` / `__label` / `__count` 규칙 추가.
+  색·간격·라운드는 전부 토큰(`--color-text-muted`, `--space-6`, `--radius-sm`, `--color-surface-hover`, `--color-accent`).
+  **배치(2단 레이아웃·900px 이하 숨김)는 여기 없다** — US-006 의 `.blog-layout` 몫이고 컴포넌트/CSS 주석에 남겼다.
+- 파일 변경: `components/blog-sidebar.tsx`(신규), `app/globals.css`, `CLAUDE.md`,
+  `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+- 검증:
+  - 아직 어떤 페이지도 이 컴포넌트를 쓰지 않아 빌드 산출물에 나오지 않는다 → `app/page.tsx` 에 **임시로**
+    4가지 props 조합(정상 / `tags={[]}` / `series={[]}` / 둘 다 `[]`)을 붙여 빌드하고 `out/index.html` 을 단언한 뒤 원복.
+    13건 통과: 빈 섹션 미렌더 3종(둘 다 비면 `<aside>` 자체가 없음), 태그 순서·배지가 `/tags/` 클라우드와 동일,
+    시리즈 순서·개수가 `/series/` 목록과 동일, 링크가 `tagHref`/`seriesHref` 규칙(한글 percent-encoding, 공백 `%20`),
+    `data-selected`/`aria-current` 없음.
+  - `/tmp/us005-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP 12/12 통과:
+    클래스가 실제로 매칭되는지 computed style 로 확인(`gap 32px = --space-6`, `border-radius 6px = --radius-sm`,
+    `color rgb(154,154,176) = --color-text-muted`, `tabular-nums`), `data-theme='light'` 로 바꾸면 색이 토큰을 따라 전환,
+    `Input.dispatchMouseEvent` hover 에서 accent + surface-hover, 사이드바 태그 클릭 → `/tags/?tag=…` 이동 +
+    그 뷰에서 해당 칩이 선택 상태. 스크린샷 `/tmp/us005-sidebar.png`.
+- `npm run typecheck && npm run lint && npm run build` 통과. `/` First Load 107kB — **사이드바를 붙인 빌드에서도 같았다**
+  (서버 컴포넌트라 클라이언트 JS 가 0).
+- **Learnings for future iterations:**
+  - **아직 소비자가 없는 컴포넌트는 "임시로 페이지에 붙여 빌드 → 산출물 단언 → 원복" 으로 검증한다.**
+    props 조합을 여러 개 나란히 렌더하면 빌드 한 번으로 분기(빈 배열·null 반환)를 전부 볼 수 있다.
+    Node 의 타입 스트리핑은 **JSX 를 지원하지 않아** `.tsx` 를 `/tmp` 하네스로 부르는 방법은 통하지 않는다
+    (`lib/*.ts` 순수 모듈만 그 방법이 된다).
+  - **CSS 클래스 오타는 typecheck·lint·build 를 전부 통과한다.** 새 클래스는 headless 에서
+    `getComputedStyle` 값이 토큰과 같은지 한 번 읽어 확인할 것 — 스타일이 통째로 안 먹는 사고가 조용히 지나간다.
+  - **hover 검증은 `Input.dispatchMouseEvent {type:'mouseMoved'}`** 로 된다(`:hover` 는 JS 로 못 건다).
+    `scrollIntoView` 로 뷰포트 안에 넣고 rect 중심 좌표를 쓸 것. transition 때문에 400ms 기다린 뒤 읽는다.
+  - **out/ 을 정규식으로 검증할 때 React 의 `<!-- -->` 를 또 만났다.** `글 {count}개` 는
+    `글 <!-- -->2<!-- -->개` 로 나온다 — `(\d+)` 로 바로 잡으려 하지 말고 `(.*?)` 로 받아 숫자만 추릴 것.
+  - 문자열 마커로 HTML 을 `split` 할 때 그 마커가 `aria-labelledby` 와 `id` 양쪽에 있으면 조각이 3개가 된다.
+    섹션 단위로 자를 땐 `<section ...>...</section>` 을 `re.findall` 하는 쪽이 안전하다.
+  - **US-006 로 넘기는 것**: 2단 레이아웃(`--wide-width` + 음수 `margin-inline`, 에디터 `.editor` 패턴 재사용),
+    900px 이하 숨김 media query, `/`·`/tags/`·`/series/` 세 페이지에서 `getAllTags()`/`getAllSeries()` 호출 후 props 전달.
+    `/tags/`·`/series/` 는 `<Suspense>` 바깥의 정적 영역에 둬야 한다. `app/page.tsx` 를 이번에 임시 수정했다가
+    원복했으므로 diff 에는 남아 있지 않다.
 ---

@@ -91,8 +91,8 @@
         "npm run lint && npm run build 통과"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "`components/blog-sidebar.tsx` 신설 — `{ tags: TagCount[]; series: SeriesSummary[] }` 만 받는 순수 표현 **서버 컴포넌트**('use client'·훅 없음). 임포트는 `@/lib/tags`(`tagHref`/`TagCount`) 와 `@/lib/series`(`seriesHref`/`SeriesSummary`) 뿐이라 `lib/posts.ts`(node:fs) 를 끌어들이지 않는다. 마크업은 `<aside class=\"blog-sidebar\">` > 섹션별 `h2.blog-sidebar__title` + `ul.blog-sidebar__list` > `a.blog-sidebar__item`(라벨 + 개수 배지). props 순서를 그대로 렌더하고 재정렬하지 않으며, 섹션은 비면 아예 안 그리고 **둘 다 비면 `null`**. `app/globals.css` 에 `.blog-sidebar*` 5개 규칙 추가(색·간격·라운드 전부 `--color-*`/`--space-*`/`--radius-*` 토큰). 배치(2단 레이아웃·900px 이하 숨김)는 US-006 의 `.blog-layout` 몫이라 여기엔 없다. 검증: 임시로 `app/page.tsx` 에 4가지 props 조합(정상/태그 빈 배열/시리즈 빈 배열/둘 다 빈 배열)을 붙여 빌드 → `out/index.html` 마크업 13건 단언 통과(섹션 미렌더 3종, 태그 순서·배지가 `/tags/` 클라우드와 동일, 시리즈 순서·개수가 `/series/` 목록과 동일, `tagHref`/`seriesHref` 링크 규칙 + 한글 percent-encoding + 공백 `%20`, `data-selected`/`aria-current` 없음) → 페이지 원복. headless Chrome + CDP 12건 통과(클래스 매칭·computed style 이 토큰값과 일치, 라이트 테마에서 색 전환, hover 시 accent/surface-hover, 사이드바 태그 클릭 → `/tags/?tag=…` 이동 + 해당 칩 선택 상태). 스크린샷 `/tmp/us005-sidebar.png`. typecheck/lint/build 통과, `/` First Load 107kB 유지(사이드바를 붙인 빌드에서도 동일 — 서버 컴포넌트라 클라이언트 JS 0)."
     },
     {
       "id": "US-006",
