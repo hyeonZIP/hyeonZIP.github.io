@@ -140,16 +140,30 @@ Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므�
   - **`EMPTY_DRAFT.id` 가 비어 있는 게 의도다** — 첫 렌더는 서버 HTML 과 같아야 하므로 여기서 id 를 만들면 안 된다.
     새 글은 `createDraft()`. id 는 `crypto.randomUUID()` 지만 보안 컨텍스트에서만 있어 폴백이 필요하다.
   - 옛 단일 키(`DRAFT_STORAGE_KEY = 'hyeonzip-draft'`)는 `readDrafts()` 가 **목록이 비었을 때만** 1회 이관하고 지운다.
-    `readDraft`/`writeDraft`/`clearDraft` 는 그 이관 경로 때문에 남아 있는 것이다.
+    읽기·삭제가 전부 `migrateSingleDraft()` 안에 있어 **에디터는 이 키를 모른다**.
 - **localStorage 는 첫 렌더가 아니라 마운트 후에 읽는다** — 서버 HTML 과 달라지면 hydration 이 깨진다.
   복원(`restored`) 전에는 저장하지 않는다. 안 그러면 빈 draft 가 저장본을 덮어쓴다.
+  활성 draft 는 `readActiveId()` → 목록에서 찾고, **없거나 사라졌으면 첫 항목(가장 최근), 목록도 비면 `createDraft()`** 다.
+- **저장·전환의 '순서' 만 `post-editor.tsx` 에 있다**(무엇을 저장할지는 전부 `lib/editor-draft.ts`):
+  - 입력이 멈추면 400ms 뒤 `upsertDraft` → 목록 state 갱신. 목록 갱신은 **함수형**이어야 한다
+    (저장 대기 중에 다른 항목이 지워질 수 있다). localStorage 쓰기는 목록 state 를 비추는 effect 하나가 맡는다.
+  - **전환·새 글·비우기는 모두 '현재 내용을 목록에 반영한 뒤 갈아탄다'**. 반대로 하면 마지막 입력이 날아간다.
+  - **아직 고치지 않은 draft 는 저장하지 않는다** — 복원·전환 직후에 저장이 돌면 `updatedAt` 이 튀어
+    클릭만으로 목록 순서가 바뀐다. 판정은 필드 비교가 아니라 **객체 참조**(`savedRef`)다:
+    편집은 전부 스프레드로 새 객체를 만들므로 참조가 그대로면 손댄 적이 없다는 뜻이고, 필드가 늘어도 그대로 맞는다.
+  - 활성 draft 를 지우면 **그 다음 항목**(마지막이었으면 앞 항목), 목록이 비면 새 빈 draft 로 옮긴다.
+  - 발행 성공(`PublishPanel` 의 `onPublished`)이면 그 draft 를 목록에서 빼고 빈 draft 로. **패널은 성공 사실만 알리고**
+    목록을 어떻게 정리할지는 에디터가 정한다.
+  - '이 글 비우기' 는 **현재 draft 하나만** 목록에서 뺀다(다른 저장본은 그대로).
 - `seriesOrder` 는 입력 도중 빈 값이 될 수 있어 draft 에 **문자열**로 담는다. frontmatter 로 낼 때 숫자로 변환할 것.
   `slug` 도 draft 에 있지만 frontmatter 가 아니라 **파일 경로**다(아래 발행 절 참고).
 - 프리뷰 입력은 `useDeferredValue` 로 미룬다(키 입력마다 마크다운 파서를 돌리지 않기 위해).
 - **좁은 화면 탭 전환은 CSS 로 한다**: `.editor__split[data-pane]` + `@media (max-width: 900px)`.
   두 패널 모두 DOM 에 남아 넓은 화면에서는 탭 state 가 아무 영향이 없다.
-- `.editor` 는 본문 폭(`--content-width`)보다 넓어야 해서 `--wide-width` + 음수 `margin-inline` 으로 부모를 벗어난다.
-  같은 게 필요한 화면은 이 패턴을 재사용할 것.
+- 부모(`.site-main`)보다 넓히는 음수 `margin-inline` 은 **`.editor-layout`(2단 컨테이너) 하나**가 갖는다.
+  `.editor` 는 그 안의 flex 항목(`flex: 1` + `min-width: 0`)일 뿐이다 — 폭 계산식은 목록이 생기기 전과 같아서
+  **바깥 폭은 그대로이고 목록이 붙는 만큼 에디터 칸만 좁아진다**. 같은 게 필요한 화면은 이 패턴을 재사용할 것
+  (`.blog-layout` 과 달리 좁은 화면에서 폭 해제를 하지 않는다 — 에디터는 좁은 화면에서도 본문보다 넓게 쓴다).
 
 에디터 좌측의 임시저장 목록은 `components/draft-list.tsx` 다(제목만 + × 즉시 삭제 + '새 글').
 `blog-sidebar.tsx` 와 같은 역할 분담이다 — **표시와 콜백만 맡고** 저장·정렬·삭제 규칙은 `lib/editor-draft.ts` 에 있다.
@@ -160,8 +174,11 @@ Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므�
   그래서 **× 는 `stopPropagation()` 이 필수**다 — 빼면 삭제가 전환까지 불러 지운 draft 를 곧바로 다시 여는 꼴이 된다.
 - 빈 제목의 표시 이름은 `UNTITLED_DRAFT_LABEL`('제목 없음') 하나이고 **삭제 버튼의 `aria-label` 도 이 이름을 쓴다**
   (`{제목} 삭제`). 저장본에는 빈 문자열 그대로 남는다.
-- **긴 제목을 한 줄로 자르는 데 `min-width: 0` 은 필요 없다** — `overflow: hidden` 이 flex 자동 최소 크기까지
-  0 으로 만든다(`.blog-layout__main` 은 `overflow` 가 없어서 `min-width: 0` 이 필요한 반대 사례다).
+- **긴 제목을 한 줄로 자르는 데 항목 안쪽(`.draft-list__select`)의 `min-width: 0` 은 필요 없다** —
+  `overflow: hidden` 이 그 버튼의 flex 자동 최소 크기까지 0 으로 만든다.
+  대신 **바깥(`.editor-layout > .draft-list`)에는 `min-width: 0` 이 필요하다** — `.draft-list` 자신은
+  `overflow` 가 visible 이라 `white-space: nowrap` 인 제목이 자동 최소 크기를 밀어올려
+  `flex: 0 0 220px` 을 무시하고 목록 칸이 넓어진다(짧은 제목만 넣고 재면 통과해 버린다).
 
 태그 입력은 `components/tag-input.tsx` 다(선택된 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩).
 컴포넌트는 표시와 키 입력만 맡고 **표기·중복·매칭 규칙은 `lib/tags.ts`** 에 있다
@@ -384,7 +401,7 @@ PDF 는 라이브러리 없이 **인쇄용 CSS + `window.print()`** 로 만든�
   버튼이 인쇄에서 빠져도 제목만 남은 같은 줄이라 여백이 흔들리지 않는다.
 - **페이지 쪽에는 인쇄 관련 코드가 `<PrintButton />` 한 줄뿐이어야 한다** — 인쇄물의 모양을 페이지가 알면
   `@media print` 단일 출처가 깨진다. 새 화면에 PDF 저장을 붙일 때 그 화면 전용 인쇄 규칙을 만들지 말 것.
-- 본문 폭 제한(`.site-main`)과 음수 `margin-inline` 패턴(`.blog-layout`/`.editor`)은 인쇄에서 **해제**해 용지 폭을 다 쓴다.
+- 본문 폭 제한(`.site-main`)과 음수 `margin-inline` 패턴(`.blog-layout`/`.editor-layout`)은 인쇄에서 **해제**해 용지 폭을 다 쓴다.
   **음수 margin 화면을 새로 만들면 이 목록에 추가할 것** — 안 하면 인쇄물이 한쪽으로 밀린다.
 - **모든 규칙은 `@media print` 안에만 둔다.** 한 줄이라도 밖으로 새면 화면이 같이 바뀐다(변이 H 가 이걸 잡는다).
 - **종이에서 누를 수 없는 링크는 주소를 글자로 덧붙인다** — `.portfolio-link::after { content: ' ' attr(href) }`.

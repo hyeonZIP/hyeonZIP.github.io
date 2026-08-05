@@ -1508,14 +1508,45 @@ a.series-box__name:hover {
   font-weight: 700;
 }
 
-/* ── 에디터 (/write) ──────────────────────────────────────────
-   본문 폭(--content-width)보다 넓어야 분할 화면이 쓸모 있다.
-   부모(.site-main)가 뷰포트 가운데 정렬이므로 음수 margin 으로 폭만 넓힌다. */
+/* ── 에디터 2단 레이아웃 (/write) ─────────────────────────────
+   좌: draft 목록 / 우: 에디터. 본문 폭(--content-width)보다 넓어야 분할 화면이 쓸모 있어서
+   .blog-layout 과 같은 음수 margin-inline 패턴으로 부모(.site-main)를 벗어난다.
+   폭 계산식은 목록이 생기기 전의 .editor 와 같다 — 바깥 폭은 그대로 두고 목록이 붙는 만큼
+   에디터 칸만 좁아진다. */
+
+.editor-layout {
+  --draft-list-width: 220px;
+  --editor-layout-width: min(var(--wide-width), calc(100vw - 2 * var(--space-6)));
+  width: var(--editor-layout-width);
+  margin-inline: calc((100% - var(--editor-layout-width)) / 2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.editor-layout > .draft-list {
+  flex: 0 0 var(--draft-list-width);
+  /* 긴 제목(.draft-list__select 는 white-space: nowrap)이 flex 자동 최소 크기를 밀어올려
+     목록 칸이 220px 보다 넓어지는 걸 막는다. 안쪽 버튼의 overflow: hidden 은 그 버튼의
+     최소 크기만 0 으로 만들 뿐, overflow 가 visible 인 .draft-list 에는 효과가 없다. */
+  min-width: 0;
+}
+
+/* 좁은 화면: 목록만 감춘다(.blog-layout 과 같은 900px 경계).
+   .blog-layout 과 달리 1단으로 되돌릴 때도 폭 해제는 하지 않는다 —
+   에디터는 좁은 화면에서도 .site-main 보다 넓게 쓴다(목록이 있기 전과 같은 폭). */
+@media (max-width: 900px) {
+  .editor-layout > .draft-list {
+    display: none;
+  }
+}
+
+/* ── 에디터 (/write) ────────────────────────────────────────── */
 
 .editor {
-  --editor-width: min(var(--wide-width), calc(100vw - 2 * var(--space-6)));
-  width: var(--editor-width);
-  margin-inline: calc((100% - var(--editor-width)) / 2);
+  flex: 1;
+  /* 코드블럭·긴 URL 이 에디터 칸을 밀어내지 않게 (flex 기본 min-width: auto 무력화) */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -2123,7 +2154,7 @@ a.series-box__name:hover {
 
   /* 부모보다 넓어지려고 음수 margin-inline 을 쓰는 화면들 — 용지에서는 그냥 폭 전체다. */
   .blog-layout,
-  .editor {
+  .editor-layout {
     width: auto;
     margin-inline: 0;
   }

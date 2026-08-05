@@ -38,7 +38,10 @@ export type PostDraft = {
   updatedAt: number;
 };
 
-/** 옛 단일 저장본 키. 이제는 마이그레이션에서만 읽는다. */
+/**
+ * 옛 단일 저장본 키. **읽기·삭제 모두 `migrateSingleDraft()` 안에서만** 일어난다
+ * (에디터는 이 키를 모른다). 새로 쓰는 코드는 아래 목록 키를 쓸 것.
+ */
 export const DRAFT_STORAGE_KEY = 'hyeonzip-draft';
 
 /** draft 목록(배열) 저장 키. */
@@ -253,20 +256,4 @@ export function writeActiveId(id: string | null): void {
     return;
   }
   writeStorage(ACTIVE_DRAFT_STORAGE_KEY, id);
-}
-
-/**
- * 옛 단일 저장본을 읽는다. 마이그레이션 전의 값을 보는 용도로만 남아 있다
- * (에디터는 `readDrafts()` 를 쓴다).
- */
-export function readDraft(): PostDraft | null {
-  return parseDraft(readStorage(DRAFT_STORAGE_KEY));
-}
-
-export function writeDraft(draft: PostDraft): void {
-  writeStorage(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-}
-
-export function clearDraft(): void {
-  removeStorage(DRAFT_STORAGE_KEY);
 }
