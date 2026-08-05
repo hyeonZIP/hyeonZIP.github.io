@@ -1083,6 +1083,102 @@ a.series-box__name:hover {
   color: var(--color-accent);
 }
 
+/* ── 이력서 (/resume) ─────────────────────────────────────── */
+
+.resume {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  margin-top: var(--space-6);
+}
+
+.resume-section__title {
+  margin: 0 0 var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.resume-section__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* {기간 | 제목 · 부제 | 설명} — 넓은 화면에서는 기간을 왼쪽 열로 뺀다.
+   기간 열 폭은 '2025.03 ~ 재직 중' 한 줄이 들어가는 값이라 --space-* 로 표현되지 않는다.
+   --content-width 처럼 이름 붙인 레이아웃 치수로 두고 하드코딩을 한 곳에 모은다. */
+.resume-entry {
+  --resume-period-width: 148px;
+
+  display: grid;
+  grid-template-columns: var(--resume-period-width) 1fr;
+  gap: var(--space-2) var(--space-5);
+}
+
+.resume-entry__period {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* 기간이 없는 항목(예: 기간 미기재 병역)도 본문 열이 밀리지 않게 열을 고정한다. */
+.resume-entry__body {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.resume-entry__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.resume-entry__subtitle {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.resume-entry__subtitle::before {
+  content: '·';
+  margin-right: var(--space-2);
+}
+
+.resume-entry__description {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+
+/* 좁은 화면에서는 기간을 제목 위로 올려 1단으로 편다. */
+@media (max-width: 560px) {
+  .resume-entry {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .resume-entry__body {
+    grid-column: auto;
+  }
+}
+
 /* ── 마크다운 본문 ────────────────────────────────────────── */
 
 .markdown {

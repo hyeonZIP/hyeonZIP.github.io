@@ -315,6 +315,19 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
 - `content/resume.md` 가 없어도 빌드가 깨지지 않는다(ENOENT 만 빈 `Resume` 로 흡수하고
   YAML 파싱 실패 등 다른 오류는 그대로 던진다 — 데이터가 조용히 사라지는 게 더 나쁘다).
 
+화면은 `app/resume/page.tsx`(서버 컴포넌트, 클라이언트 훅 없음) + `components/resume-section.tsx` 둘뿐이다.
+페이지가 하는 일은 **빈 섹션(`entries.length === 0`)을 걸러내는 것 하나**이고 — 그래야 제목만 남은 섹션이 안 생긴다 —
+전부 비면 `.empty-state` 를 그린다. 정렬·라벨은 로더가 준 것을 그대로 쓴다.
+
+- `resume-section.tsx` 는 **`import type` 으로만 `@/lib/resume` 를 본다.** 서버 전용 모듈이 런타임 의존으로
+  딸려오지 않아 `/resume` First Load 가 공용 번들(103kB) 그대로다. **섹션별로 다른 마크업을 만들지 말 것** —
+  섹션이 늘어도 이 컴포넌트는 그대로여야 한다(필드 이름은 `resumeSections()` 가 이미 접었다).
+- 제목·부제 사이의 `·` 는 **CSS `::before` 로 넣는다**(`.resume-entry__subtitle`). 장식 문자를 JSX 텍스트로 두면
+  본문에 섞여 나가고, 인접 표현식 사이에 React 가 `<!-- -->` 를 넣어 `out/` grep 도 어긋난다.
+- `.resume-entry` 는 `기간 | 본문` 2열 그리드인데 **본문에 `grid-column: 2` 를 박아둔다** — 기간이 없는 항목
+  (기간 미기재 병역 등)이 1열로 흘러들어 줄이 어긋나는 걸 막는다. 1단으로 펴는 `≤560px` media query 에서는
+  `grid-column: auto` 로 **되돌려야 한다**(1열 그리드에 `2` 가 남으면 암묵 열이 생긴다).
+
 ## 글쓰기 스킬 (.claude/skills/)
 
 러프한 메모를 **블로그 본문 마크다운 초안**으로 바꾸는 Claude Code 프로젝트 스킬을 저장소에 커밋해 둔다
