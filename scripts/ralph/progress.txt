@@ -78,6 +78,13 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   const mod = await import(pathToFileURL(`${ROOT}/lib/foo.ts`).href);
   ```
   하네스는 저장소 밖(`/tmp`)에 둔다 — `scripts/**` 는 lint 대상이 아니지만 검증용 파일을 커밋해 남길 이유가 없다.
+- **CDP 하네스는 연결 직후 `Network.enable` + `Network.setCacheDisabled {cacheDisabled:true}` 를 보낼 것.**
+  `python3 -m http.server` 는 `Cache-Control` 을 안 보내서 Chrome 이 **휴리스틱 캐싱**을 한다 —
+  산출물 CSS 를 고치는 변이 검증에서 **첫 변이만 조용히 '검출 실패'** 로 나온다(US-006 에서 실제로 겪었다.
+  단독으로 다시 돌리면 검출돼서 "하네스가 허술한가" 로 한참 헤맨다). 파일명이 같은 재빌드 산출물도 같은 함정이다.
+- **변이를 되돌릴 때 `git checkout -- <파일>` 을 쓰지 말 것.** 그 파일의 **작업 중 변경까지 HEAD 로 날아간다**
+  (US-006 에서 방금 구현한 `<PrintButton />` 배치가 통째로 사라졌고, 다음 변이 결과까지 오염됐다).
+  변이 전에 `cp <파일> /tmp/…backup` 해두고 `cp` 로 되돌릴 것 — 되돌린 뒤 `git diff --stat` 으로 확인한다.
 - **`event.preventDefault()` 조건과 '무엇을 처리할지' 판단은 함수 하나로 합칠 것.** 컴포넌트에서 한 번
   (`dataTransfer.types`), 훅에서 또 한 번(MIME 필터) 판정하면 규칙이 갈라져 기본 동작을 잘못 막는다.
   `clipboardImages()` 처럼 **걸러낸 결과가 비었는지**로 정하면 출처가 하나로 남는다.
@@ -411,4 +418,59 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   - **US-006 이 받아갈 것**: `.page-header` 를 그대로 재사용하면 `/portfolio/` 목록의 제목 줄이 끝난다.
     상세는 `.portfolio-header`(세로 flex)라 제목 줄만 `.page-header` 로 감싸거나 버튼을 링크 줄에 붙이는 판단이 필요하다.
     푸터는 이미 숨겨져 있고, 남은 건 AC 의 **`.portfolio-grid` 1열 펴기 · 외부 링크 URL 노출 · 코드블럭 줄바꿈** 3가지다.
+---
+
+## 2026-08-05 - US-006
+- `/portfolio/` 목록과 `/portfolio/[slug]/` 상세에 `<PrintButton />` 을 배치하고, 포트폴리오 인쇄 규칙을
+  `@media print` 블록에 추가했다. US-004 가 만든 단일 출처를 그대로 쓰므로 페이지 쪽 코드는 버튼 한 줄뿐이다.
+- 파일 변경:
+  - `app/portfolio/page.tsx` — 제목 줄을 `.page-header`(제목 + PDF 버튼)로 묶음
+  - `app/portfolio/[slug]/page.tsx` — `.portfolio-header` 안의 **제목 줄만** `.page-header` 로 묶음
+    (기간·요약·칩·링크는 세로 흐름 그대로)
+  - `app/globals.css` — `.portfolio-header .page-header { margin-bottom: 0 }`(화면) +
+    `@media print` 에 포트폴리오 5종 규칙
+  - `CLAUDE.md` — 인쇄 절(링크 URL 노출 / 가로 스크롤 요소 / 카드 그리드), 포트폴리오 절(제목 줄 구성)
+- `@media print` 에 추가한 것:
+  - `.portfolio-grid { grid-template-columns: 1fr }` — 용지에서 1열
+  - `.portfolio-card__thumb { aspect-ratio: auto; height: 140px }` — 1열이 되면 16/9 썸네일이 ~440px 라
+    카드 한 장이 한 페이지를 먹는다. 높이만 묶고 잘라내기는 기존 `object-fit: cover` 에 맡긴다
+  - `img { max-width: 100% }`
+  - `.portfolio-links { flex-direction: column }` + `.portfolio-link { display: block; … }` +
+    **`.portfolio-link::after { content: ' ' attr(href) }`** — 종이에서 누를 수 없으니 주소를 글자로 덧붙인다.
+    표시 이름은 로더의 `LINK_LABELS` 가 그린 텍스트 그대로고 CSS 는 라벨을 만들지 않는다. 화살표(↗)는 숨긴다
+  - `.codeblock pre { overflow-x: visible }` + `pre/code { white-space: pre-wrap }` — 종이에는 가로 스크롤이 없다
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과.
+    `/portfolio` 163 B → **321 B**, `/portfolio/[slug]` 658 B → **760 B**(클라이언트 버튼 payload),
+    **First Load JS 는 106kB / 103kB 그대로**(`/resume` 가 120 B → 305 B 였던 것과 같은 폭)
+  - **CDP 79건 전부 통과**: 화면(버튼·라벨·`.print-hide`·제목과 세로 중심 일치·오른쪽 배치·클릭 시 `window.print()` 1회·
+    상세 제목 줄 여백 0·그리드 2열 유지·링크 알약/화살표/URL 없음·코드블럭 가로 스크롤),
+    다크 테마인 채로 print 에뮬레이션(흰 배경·검은 글자·헤더/푸터/토글/PDF버튼 숨김·그리드 1열이 컨테이너 폭 전부·
+    카드 `break-inside: avoid`·썸네일 `max-width:100%` + 높이 140px·카드 높이 < A4 절반·
+    링크 세로 + 블록 + URL 덧붙임 + 라벨 `["GitHub","데모"]` 유지·코드블럭 `pre-wrap` + `scrollWidth<=clientWidth`),
+    A4 3종 폭(794/718/624) × 3페이지(목록·상세 2종)에서 가로 스크롤 0 + 용지 밖 요소 0,
+    라이트 테마 동일, `screen` 복귀 후 화면 원상태. 스크린샷 `/tmp/us006-portfolio-{list,detail}-print.png`
+  - **변이 12종 전부 검출**: CSS 10종(그리드 1열 제거 2건 / URL 덧붙임 제거 3건 / 링크 세로 제거 2건 /
+    `img` 최대폭 제거 1건 / 코드 줄바꿈 제거 3건 / 링크 블록 해제 1건 / 화살표 숨김 제거 1건 /
+    썸네일 높이 제한 제거 2건 / 상세 제목 줄 여백 제거 1건 / 인쇄 규칙 누출 12건),
+    소스 2종(목록 `<PrintButton />` 제거 8건 / 상세 제거 7건, 각각 재빌드)
+- **Learnings for future iterations:**
+  - **`python3 -m http.server` + Chrome 은 휴리스틱 캐싱을 한다.** 산출물 CSS 를 고치는 변이 검증에서
+    **첫 변이(M1)만 '실패 0건'** 이 나와 하네스를 의심했는데, 단독 재실행에서는 바로 검출됐다.
+    원인은 직전 pristine 실행이 남긴 메모리 캐시. `Network.enable` + `Network.setCacheDisabled` 를
+    연결 직후에 보내면 끝난다 — **하네스 템플릿에 넣어 둘 것**(Codebase Patterns 에 추가).
+  - **변이 복원에 `git checkout -- <파일>` 을 쓰면 그 파일의 작업 중 변경이 통째로 날아간다.**
+    방금 만든 `<PrintButton />` 배치가 사라졌고 **다음 변이 결과까지 오염**됐다(상세 변이인데 목록 검사가 같이 실패).
+    `cp` 백업 → `cp` 복원 + `git diff --stat` 확인이 안전하다.
+  - **`::after { content: attr(href) }` 가 '진짜 렌더되는지' 는 복제본 폭 비교로 잰다.**
+    `getComputedStyle(el,'::after').content` 는 Chrome 이 attr() 를 이미 풀어서 URL 문자열로 주지만,
+    그것만으로는 보이지 않는(폭 0) 경우를 못 거른다. 같은 클래스 복제본 2개를 `display:inline-block; white-space:nowrap`
+    으로 심고 하나에만 `content: none !important` 를 걸어 폭을 비교하면 된다(357px vs 47px).
+  - **화면 캡처를 한 번은 볼 것.** 79건이 다 통과한 상태의 목록 PDF 를 열어보니 카드 하나가 한 페이지를
+    차지하고 있었다(1열 + 16/9 = 440px 썸네일). AC 위반은 아니지만 PDF 로서 나쁜 결과라 썸네일 높이 규칙을
+    추가했다 — **수치 단언은 '규칙이 적용됐는가' 만 보고 '결과물이 쓸 만한가' 는 못 본다.**
+  - **US-007~009(에디터 다중 draft)로 넘어간다.** 인쇄 쪽에서 남은 것: `.markdown table` 은 아직
+    `overflow-x: auto` 라 넓은 표가 용지에서 잘릴 수 있다(현재 콘텐츠에는 넓은 표가 없어 AC 밖으로 뒀다).
+    새 화면에 PDF 저장을 붙일 때는 `.page-header` + `<PrintButton />` 한 줄이면 되고, 그 화면 전용
+    인쇄 규칙을 만들지 말 것.
 ---

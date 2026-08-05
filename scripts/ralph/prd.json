@@ -113,8 +113,8 @@
         "Verify in browser using dev-browser skill (목록·상세 각각 인쇄 미리보기 확인)"
       ],
       "priority": 6,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "목록·상세 제목 줄을 `.page-header`(제목 + <PrintButton />)로 묶고(상세는 .portfolio-header 안의 제목 줄만), @media print 에 포트폴리오 규칙 5종 추가: .portfolio-grid 1열 / .portfolio-card__thumb 높이 140px(1열이면 16/9 썸네일이 ~440px 라 카드 한 장이 한 페이지를 먹는다) / img max-width:100% / 링크 세로 + 블록 + `.portfolio-link::after { content: ' ' attr(href) }`(전역 a::after{content:none} 을 클래스 특이도로 이긴다. 라벨은 로더의 LINK_LABELS 그대로, 화살표는 숨김) / .codeblock pre 를 overflow-x:visible + white-space:pre-wrap. 화면 쪽 추가는 `.portfolio-header .page-header { margin-bottom: 0 }` 하나(gap 과 이중 여백 방지). /portfolio 163B→321B, /portfolio/[slug] 658B→760B, First Load 106kB/103kB 그대로. CDP 79건 통과(화면·다크 상태 print 에뮬레이션·A4 794/718/624 × 3페이지 잘림 0·light·screen 복귀). 변이 12종 전부 검출(CSS 10 + 소스 2). 남은 것: .markdown table 은 여전히 overflow-x:auto 라 넓은 표가 용지에서 잘릴 수 있다(현재 콘텐츠에 없어 AC 밖)."
     },
     {
       "id": "US-007",

@@ -302,6 +302,9 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
   외부 도메인이라 `next/link` 가 아니라 `<a target="_blank" rel="noopener noreferrer">` 다.
 - 상세 헤더는 `.post-header` 가 아니라 `.portfolio-header`(flex + gap)다. 칩·링크 줄이 더 있어서
   `.page-title` 의 아래 여백을 `.portfolio-header .page-title` 에서 0 으로 지운다.
+- 목록·상세 모두 제목 줄이 `.page-header`(제목 + `<PrintButton />`)다. 상세는 그 줄만 `.page-header` 로 묶고
+  기간·요약·칩·링크는 `.portfolio-header` 의 세로 흐름 그대로 둔다 — `gap` 과 이중 여백이 되지 않도록
+  `.portfolio-header .page-header` 의 아래 여백도 **컨테이너 스코프에서** 지운다(`.page-title` 과 같은 규칙).
 
 ## 이력서
 
@@ -360,6 +363,17 @@ PDF 는 라이브러리 없이 **인쇄용 CSS + `window.print()`** 로 만든�
 - 본문 폭 제한(`.site-main`)과 음수 `margin-inline` 패턴(`.blog-layout`/`.editor`)은 인쇄에서 **해제**해 용지 폭을 다 쓴다.
   **음수 margin 화면을 새로 만들면 이 목록에 추가할 것** — 안 하면 인쇄물이 한쪽으로 밀린다.
 - **모든 규칙은 `@media print` 안에만 둔다.** 한 줄이라도 밖으로 새면 화면이 같이 바뀐다(변이 H 가 이걸 잡는다).
+- **종이에서 누를 수 없는 링크는 주소를 글자로 덧붙인다** — `.portfolio-link::after { content: ' ' attr(href) }`.
+  위쪽 전역 규칙(`a::after { content: none }`)은 **클래스 셀렉터라 특이도로 이긴다**. 표시 이름은 로더가
+  이미 그려둔 텍스트(`LINK_LABELS`)를 쓰고 CSS 가 라벨을 만들지 않는다. 긴 URL 은 `word-break: break-all` +
+  알약 스타일 해제(`display: block`, `white-space: normal`)로 용지 밖을 넘지 않게 한다.
+  **URL 덧붙이기는 기본이 아니라 예외다** — 이력서·본문 링크는 그대로 두고 외부 링크 버튼에만 적용한다.
+- **화면에서 가로 스크롤로 도망치는 요소는 종이에서 잘린다.** 코드블럭(`.codeblock pre`)은 인쇄에서
+  `overflow-x: visible` + `white-space: pre-wrap` 으로 줄바꿈시킨다. `overflow: auto` 를 쓰는 UI 를 새로 만들면
+  인쇄 규칙도 같이 생각할 것(표 `.markdown table` 은 아직 남아 있다).
+- **카드 그리드는 1열로 펴고 이미지 칸의 높이를 묶는다.** `.portfolio-grid` 가 용지 폭 1열이 되면
+  16/9 썸네일이 ~440px 라 카드 한 장이 한 페이지를 먹는다 — `.portfolio-card__thumb { aspect-ratio: auto; height: 140px }`
+  로 높이만 제한한다(잘라내기는 `object-fit: cover` 가 이미 한다).
 - 검증은 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 이다. 실제 인쇄 대화상자가 필요 없고
   **`screen` 으로 되돌려 화면 렌더가 그대로인지까지 한 번에** 본다. 이 override 는 세션이 끊겨도 남으므로
   하네스 시작에서 `media: ''` 로 먼저 지울 것.
