@@ -145,8 +145,8 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 
 에디터에 붙인 이미지를 저장소에 올릴 때의 순수 규칙이 여기 모여 있다
 (`IMAGES_CONTENT_DIR` / `ALLOWED_IMAGE_TYPES` / `UNSUPPORTED_IMAGE_MESSAGE` / `isAllowedImage` /
-`imageFilePath` / `imagePublicUrl` / `imageMarkdown` / `uploadingMarkdown` / `insertAt` / `replaceFirst` /
-`encodeBase64` / `fileToBase64`). `lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라
+`imageFilePath` / `imagePublicUrl` / `imageMarkdown` / `uploadingMarkdown` / `pastedImageName` / `insertAt` /
+`replaceFirst` / `encodeBase64` / `fileToBase64`). `lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라
 단독 실행으로 확인할 수 있다.
 
 - **허용 목록의 단일 출처는 모듈 안의 MIME → 확장자 표**다. 새 형식을 지원하려면 표에만 추가한다.
@@ -172,8 +172,14 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 - **업로드는 순차적으로** 한다. 같은 브랜치에 동시 커밋하면 충돌이 나고, 이름이 같은 파일이 여러 장이면
   자리표시자 문자열도 같아져 '첫 번째 항목 치환' 순서가 어긋난다.
 - 토큰이 없으면 **자리표시자도 넣지 않는다**(치환할 업로드가 없다). 허용 외 형식도 삽입 없이 안내만.
-- 드롭 위치는 `caretIndexFromPoint`(표준 `caretPositionFromPoint` → WebKit `caretRangeFromPoint` → 현재 커서).
-  **좌표가 뷰포트 밖이면 두 API 가 `null` 을 주므로** 폴백이 필수다(headless 검증에서도 그대로 재현된다).
+- 드롭 위치는 `caretIndexFromPoint`(표준 `caretPositionFromPoint` → WebKit `caretRangeFromPoint` → 현재 커서),
+  붙여넣기는 `selectionStart`. **좌표가 뷰포트 밖이면 두 API 가 `null` 을 주므로** 폴백이 필수다
+  (headless 검증에서도 그대로 재현된다).
+- **붙여넣기의 `preventDefault()` 는 클립보드에 이미지가 있을 때만** 한다. 그래서 `clipboardImages()` 가
+  먼저 이미지를 걸러내고 **호출부는 결과가 비었는지로 판단**한다 — 텍스트·허용 외 파일은 기본 동작에 맡긴다
+  (허용 외 형식 안내는 드롭에만 있다. 붙여넣기에서 안내하려면 막지 않고 알려야 한다).
+- **클립보드 이미지의 이름은 `pastedImageName` 으로 갈아끼운다**(`image.png`·무명 → `pasted-{타임스탬프}`).
+  `File.name` 은 읽기 전용이라 `new File([file], name, { type })` 으로 새로 만든다(Blob 참조라 복사가 아니다).
 - `onDragOver` 에서 `preventDefault()` 를 하지 않으면 브라우저가 파일을 열어버리고 `drop` 이벤트 자체가 오지 않는다.
   파일이 아닌 드래그(`dataTransfer.types` 에 `'Files'` 없음)는 기본 동작에 맡길 것.
 

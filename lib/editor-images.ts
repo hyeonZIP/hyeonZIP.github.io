@@ -96,6 +96,25 @@ export function imageMarkdown(name: string, url: string): string {
 }
 
 /**
+ * 클립보드 이미지가 달고 오는 무의미한 이름들. 브라우저는 붙여넣은 스크린샷에
+ * 이름을 아예 안 주거나 `image.png` 같은 고정값을 준다 —
+ * 그대로 두면 모든 스크린샷이 같은 slug(`…-image-…`)로 쌓여 구분이 안 된다.
+ */
+const CLIPBOARD_DEFAULT_NAMES = new Set(['image', 'clipboard', 'unknown', 'untitled']);
+
+/**
+ * 붙여넣은 이미지의 파일명. 이름이 없거나 위 기본값이면 `pasted-{타임스탬프}` 로 만든다.
+ * 사용자가 이름을 가진 파일을 복사해 붙여넣은 경우(예: `설계도.png`)는 그대로 둔다.
+ *
+ * `timestamp` 는 검증에서 결과를 고정하려고 주입 가능하게 뒀다(`imageFilePath` 의 `date` 와 같은 이유).
+ */
+export function pastedImageName(name: string, timestamp: number = Date.now()): string {
+  const base = baseName(name).trim();
+  if (base && !CLIPBOARD_DEFAULT_NAMES.has(base.toLowerCase())) return name;
+  return `pasted-${timestamp}`;
+}
+
+/**
  * 업로드가 끝나기 전에 본문에 넣어두는 자리표시자.
  * 성공하면 `imageMarkdown` 으로, 실패하면 빈 문자열로 치환한다 —
  * **삽입과 치환이 같은 함수를 보게** 해서 문자열이 어긋나지 않게 한다.

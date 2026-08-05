@@ -10,6 +10,7 @@ import {
   imagePublicUrl,
   insertAt,
   isAllowedImage,
+  pastedImageName,
   replaceFirst,
   uploadingMarkdown,
 } from '@/lib/editor-images';
@@ -64,6 +65,23 @@ export function caretIndexFromPoint(
   // 좌표가 다른 요소를 짚었거나 값 밖의 인덱스가 나오면 현재 커서로 되돌린다.
   if (offset === null || offset > textarea.value.length) return fallback;
   return offset;
+}
+
+/**
+ * 클립보드에서 이미지 파일만 꺼낸다. 이름이 없거나 브라우저 기본값(`image.png`)이면
+ * `pastedImageName` 으로 갈아끼운다 — `File` 은 name 이 읽기 전용이라 새로 만들어야 한다
+ * (원본 Blob 을 참조하므로 복사가 아니다).
+ *
+ * 이미지가 없으면 빈 배열이다. **호출부는 이 결과로 `preventDefault` 여부를 정한다** —
+ * 텍스트 붙여넣기의 기본 동작을 막으면 안 되기 때문이다.
+ */
+export function clipboardImages(clipboard: DataTransfer | null): File[] {
+  if (!clipboard) return [];
+  return Array.from(clipboard.files).flatMap((file) => {
+    if (!isAllowedImage(file.type)) return [];
+    const name = pastedImageName(file.name);
+    return [name === file.name ? file : new File([file], name, { type: file.type })];
+  });
 }
 
 export function useEditorImages({ setContent }: UseEditorImagesOptions) {

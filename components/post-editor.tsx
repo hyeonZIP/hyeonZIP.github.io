@@ -5,7 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { MarkdownPreview } from '@/components/markdown-preview';
 import { PublishPanel } from '@/components/publish-panel';
 import { TagInput } from '@/components/tag-input';
-import { caretIndexFromPoint, useEditorImages } from '@/components/use-editor-images';
+import { caretIndexFromPoint, clipboardImages, useEditorImages } from '@/components/use-editor-images';
 import {
   EMPTY_DRAFT,
   clearDraft,
@@ -114,6 +114,19 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
     [uploadImages],
   );
 
+  const handlePaste = useCallback(
+    (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const images = clipboardImages(event.clipboardData);
+      // 이미지가 없으면(=평범한 텍스트 붙여넣기) 기본 동작을 그대로 둔다.
+      if (images.length === 0) return;
+      event.preventDefault();
+      const textarea = event.currentTarget;
+      // 붙여넣기의 삽입 위치는 드롭과 달리 좌표가 아니라 현재 커서다.
+      void uploadImages(images, textarea.selectionStart ?? textarea.value.length);
+    },
+    [uploadImages],
+  );
+
   const handleReset = useCallback(() => {
     if (!window.confirm('작성 중인 내용을 모두 지웁니다. 계속할까요?')) return;
     setDraft(EMPTY_DRAFT);
@@ -190,7 +203,8 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
         </div>
 
         <p className="editor__status" role="status">
-          작성 중인 내용은 이 브라우저에 자동 저장됩니다. 이미지는 본문에 끌어다 놓으면 첨부됩니다.
+          작성 중인 내용은 이 브라우저에 자동 저장됩니다. 이미지는 본문에 끌어다 놓거나 붙여넣으면
+          첨부됩니다.
         </p>
 
         <button type="button" className="editor__reset" onClick={handleReset}>
@@ -216,6 +230,7 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
           onDragOver={handleDragOver}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
+          onPaste={handlePaste}
         />
 
         <div className="editor__preview">
