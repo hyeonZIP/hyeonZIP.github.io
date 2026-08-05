@@ -151,6 +151,18 @@ Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므�
 - `.editor` 는 본문 폭(`--content-width`)보다 넓어야 해서 `--wide-width` + 음수 `margin-inline` 으로 부모를 벗어난다.
   같은 게 필요한 화면은 이 패턴을 재사용할 것.
 
+에디터 좌측의 임시저장 목록은 `components/draft-list.tsx` 다(제목만 + × 즉시 삭제 + '새 글').
+`blog-sidebar.tsx` 와 같은 역할 분담이다 — **표시와 콜백만 맡고** 저장·정렬·삭제 규칙은 `lib/editor-draft.ts` 에 있다.
+받은 `drafts` 순서를 그대로 그리고(정렬은 그 모듈이 이미 했다) 2단 배치·좁은 화면 숨김도 페이지 레이아웃(`.editor-layout`) 쪽이다.
+
+- **전환 클릭 핸들러는 제목 버튼이 아니라 항목(`<li>`)에 둔다.** 제목 버튼은 키보드 초점을 받는 역할만 하고
+  그 클릭이 행으로 번져 같은 경로를 탄다(버튼 중첩 없이 행 전체가 클릭 대상이 된다).
+  그래서 **× 는 `stopPropagation()` 이 필수**다 — 빼면 삭제가 전환까지 불러 지운 draft 를 곧바로 다시 여는 꼴이 된다.
+- 빈 제목의 표시 이름은 `UNTITLED_DRAFT_LABEL`('제목 없음') 하나이고 **삭제 버튼의 `aria-label` 도 이 이름을 쓴다**
+  (`{제목} 삭제`). 저장본에는 빈 문자열 그대로 남는다.
+- **긴 제목을 한 줄로 자르는 데 `min-width: 0` 은 필요 없다** — `overflow: hidden` 이 flex 자동 최소 크기까지
+  0 으로 만든다(`.blog-layout__main` 은 `overflow` 가 없어서 `min-width: 0` 이 필요한 반대 사례다).
+
 태그 입력은 `components/tag-input.tsx` 다(선택된 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩).
 컴포넌트는 표시와 키 입력만 맡고 **표기·중복·매칭 규칙은 `lib/tags.ts`** 에 있다
 (`normalizeTag` / `isSameTag` / `addTag` / `removeTag` / `suggestTags`). 태그를 다루는 새 UI 는 이 함수들을 쓸 것 —

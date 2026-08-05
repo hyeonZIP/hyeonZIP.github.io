@@ -156,8 +156,8 @@
         "Verify in browser using dev-browser skill (제목 표시, × 즉시 삭제, 활성 표시)"
       ],
       "priority": 8,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "components/draft-list.tsx('use client', 표시+콜백만) + globals.css 'Draft 목록' 블록. props 는 drafts/activeId/onSelect/onDelete/onCreate 뿐이고 받은 순서를 그대로 그린다(정렬은 lib/editor-draft.ts). **전환 클릭 핸들러는 제목 버튼이 아니라 항목(li)에 뒀다** — 제목 버튼은 키보드 초점 역할만 하고 그 클릭이 행으로 번져 같은 경로를 탄다(버튼 중첩 없이 행 전체가 클릭 대상). 그래서 × 의 stopPropagation() 이 실제로 load-bearing 이다(빼면 삭제가 전환을 불러 지운 draft 를 다시 여는 꼴). 빈 제목은 UNTITLED_DRAFT_LABEL('제목 없음') 하나로 표시·aria-label 을 함께 덮는다. 소비자가 없어 임시 라우트(app/draft-list-check/)에 두 인스턴스(채워진 목록/빈 목록)를 붙여 빌드→CDP 검증→삭제했다. **CDP 57건 통과**: 구조·제목만 표시(설명/본문/타임스탬프 부재)·× aria-label 3종·'새 글' 이 목록 위·활성 1개 + aria-current·토큰 색(dark rgba(74,144,247,.16)/light rgba(49,130,246,.1))·220px 에서 ellipsis 실제 클리핑 + 넘침 0 + × 안 밀림·빈 목록 안내 문구·제목 클릭 전환·행 클릭 전환·× 즉시 삭제(confirm 0회)·× 가 전환으로 안 번짐·'새 글' → 활성 없음·전부 지우면 안내 문구·light hover(Input.dispatchMouseEvent)·정적 HTML. **변이 13종 중 12종 검출**(CSS 6: ellipsis/nowrap/활성배경/활성색 하드코딩/hover 배경/hover 색, 소스 7: stopPropagation 제거 2건·빈 제목 폴백 5건·confirm 추가 2건·컴포넌트 재정렬 17건·빈 안내 제거 3건·aria-label 제목 누락 2건·data-active 제거 9건). **미검출 1종이 오히려 수확** — min-width:0 을 지워도 결과가 같았다(overflow:hidden 이 flex 자동 최소 크기를 0 으로 만든다). 죽은 선언 + 틀린 주석이라 제거하고 진짜 이유를 적었다. typecheck/lint/build 통과, 소비자가 없어 First Load JS 전 페이지 그대로(/write 99.5kB/202kB). 배선(.editor-layout·자동 저장·전환 순서)은 US-009."
     },
     {
       "id": "US-009",

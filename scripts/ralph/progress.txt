@@ -224,6 +224,20 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
 - **`crypto.randomUUID()` 는 보안 컨텍스트(https·localhost)에만 있다** — LAN IP dev 서버에서는 `undefined` 다.
   폴백을 두고, 검증은 `Object.defineProperty(globalThis, 'crypto', { value: undefined })` 로 지웠다 되돌린다
   (getter 라 대입만으로는 안 지워진다).
+- **CDP 하네스의 `send()` 는 메시지 전체를 돌려준다 — 값은 `msg.result.result.value` 다.** 한 단계 얕게 읽으면
+  **모든 evaluate 가 조용히 `undefined`** 가 되고, 첫 실패가 아니라 undefined 를 역참조하는 지점에서야 터진다.
+  `evaluate()` 는 `exceptionDetails` 를 확인해 **던지게** 짤 것 — 안 그러면 "구현이 틀렸나" 로 오판한다.
+- **미검출 변이가 항상 하네스 탓은 아니다 — 죽은 코드의 신호일 수 있다.** 지워도 결과가 같으면
+  그 선언이 정말 필요한지 먼저 볼 것(`overflow: hidden` 인 flex 항목에 `min-width: 0` 은 불필요하다 —
+  overflow 가 자동 최소 크기를 이미 0 으로 만든다. 필요한 쪽은 `.blog-layout__main` 처럼 overflow 가 없는 경우다).
+- **'행 클릭 + 안쪽 액션 버튼' UI 는 클릭 핸들러를 행(`<li>`)에 두고 안쪽은 초점 전용 버튼으로 둔다.**
+  버튼 중첩(invalid HTML) 없이 행 전체가 클릭 대상이 되고 키보드도 산다. 이때 액션 버튼의
+  `stopPropagation()` 이 **실제로 load-bearing** 해진다(형제 버튼으로 짜면 no-op 인 방어 코드가 남는다).
+- **`scrollWidth > clientWidth`(잘림) 검증은 실제 사용 폭으로 좁혀 놓고 재라.** 넓은 본문 폭에서는 안 잘려
+  "ellipsis 가 안 먹는다" 로 보인다. 좌표 클릭도 마찬가지 — **여백이 있다고 가정하지 말 것**
+  (자식이 컨테이너를 꽉 채우면 '여백' 좌표가 이웃 버튼에 맞아 엉뚱한 동작이 일어나고 뒤 검사가 연쇄로 깨진다).
+- **CDP `returnByValue` 는 결과에 `NaN` 이 섞이면 값 전체를 `undefined` 로 준다.**
+  `parseFloat(getComputedStyle(el).lineHeight)` 는 `lineHeight: normal` 에서 NaN 이다.
 - **제목 줄에 동작 버튼을 붙이는 재사용 클래스는 `.page-header`** 다(`제목 | 버튼` flex 한 줄).
   `.page-title` 의 아래 여백은 **컨테이너 스코프에서만** 지운다(`.portfolio-header .page-title` 과 같은 규칙) —
   공용 클래스를 고치면 다른 페이지 여백이 같이 무너진다.
@@ -544,4 +558,61 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
     (정렬은 이 모듈에만 있다), 삭제는 `removeDraft(list, id)` → `writeDrafts(...)`,
     저장은 `upsertDraft(list, draft)` → `writeDrafts(...)` 다. 활성 전환 시 **현재 draft 를 먼저 upsert** 한 뒤
     `writeActiveId(다음 id)` 순서를 지킬 것(반대로 하면 마지막 입력이 날아간다).
+---
+
+## 2026-08-05 - US-008
+- `components/draft-list.tsx` 신설 — 에디터 좌측 임시저장 목록(제목만 + × 즉시 삭제 + '새 글').
+  **표시와 콜백만** 맡는다: props 는 `drafts`/`activeId`/`onSelect`/`onDelete`/`onCreate` 뿐이고
+  받은 순서를 그대로 그린다(정렬은 `lib/editor-draft.ts` 가 이미 했다).
+  배치·좁은 화면 숨김은 US-009 의 `.editor-layout` 몫이다(`blog-sidebar.tsx` ↔ `.blog-layout` 과 같은 분담).
+- 파일 변경:
+  - `components/draft-list.tsx` (신규) — `UNTITLED_DRAFT_LABEL`('제목 없음') 공개
+  - `app/globals.css` — `/* ── Draft 목록 (/write) ── */` 블록 추가 (기존 규칙 수정 없음)
+  - `CLAUDE.md` — 에디터 절에 draft 목록 문단 추가
+- 설계 결정:
+  - **전환 클릭 핸들러를 제목 버튼이 아니라 항목(`<li>`)에 뒀다.** 제목 버튼은 키보드 초점을 받는 역할만 하고
+    그 클릭이 행으로 번져 같은 경로를 탄다 — 버튼을 중첩(invalid HTML)하지 않고도 행 전체가 클릭 대상이 된다.
+    덕분에 AC 의 `stopPropagation()` 이 **실제로 load-bearing** 하다(빼면 삭제가 전환을 불러
+    지운 draft 를 곧바로 다시 여는 꼴이 된다 — 변이 S1 이 그대로 재현했다).
+  - 빈 제목의 표시 이름은 `UNTITLED_DRAFT_LABEL` 하나로 **목록 표시와 `aria-label`('{제목} 삭제')을 함께** 덮는다.
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. 소비자가 없어 **First Load JS 전 페이지 그대로**
+    (`/write` 99.5kB/202kB)
+  - 소비자가 없는 컴포넌트라 **임시 라우트 `app/draft-list-check/`** 에 두 인스턴스(채워진 목록 / 빈 목록)를
+    붙여 빌드 → CDP 검증 → 라우트 삭제 후 재빌드. `out/` 에 잔여 없음 확인
+  - **CDP 57건 전부 통과**: 항목 3개·props 순서 유지·제목만 표시(설명/본문/타임스탬프 부재)·
+    `×` aria-label 3종·'새 글' 이 목록 위·모든 버튼 `type=button`·활성 정확히 1개 + `aria-current`·
+    토큰 색(dark `rgba(74,144,247,.16)` / light `rgba(49,130,246,.1)`)·220px 폭에서 ellipsis 가 **실제로 클리핑**
+    + 넘치는 항목 0 + 긴 제목이 × 를 밀어내지 않음·빈 목록 안내 문구 + `ul` 부재·제목 클릭 전환·행 클릭 전환·
+    `×` 즉시 삭제(`confirm` 0회)·`×` 가 전환으로 안 번짐·활성 항목 삭제도 전환 없음·'새 글' → 활성 없음·
+    전부 지우면 안내 문구 등장·light hover(`Input.dispatchMouseEvent`)·정적 HTML 3종.
+    스크린샷 `/tmp/us008/draft-list-{dark,light}.png`
+  - **변이 13종 중 12종 검출**: CSS 6종(ellipsis 제거 1건 / nowrap 제거 3건 / 활성 배경 제거 2건 /
+    활성색 하드코딩 3건 / hover 배경 제거 1건 / hover 색 제거 1건),
+    소스 7종(stopPropagation 제거 2건 / 빈 제목 폴백 제거 5건 / confirm 추가 2건 /
+    컴포넌트에서 재정렬 17건 / 빈 안내 제거 3건 / aria-label 제목 누락 2건 / data-active 제거 9건)
+- **Learnings for future iterations:**
+  - **`send()` 가 CDP 메시지 전체를 돌려주므로 값은 `msg.result.result.value` 다.** 한 단계 얕게
+    (`const { result } = await send(...)` → `result.value`) 읽으면 **모든 evaluate 가 조용히 `undefined`** 가 되고
+    `eq()` 는 전부 실패로 쌓이는데, 첫 실패가 아니라 **undefined 를 역참조하는 지점에서 처음 터진다**.
+    "구현이 틀렸나" 로 오판하기 딱 좋다 — 하네스는 `exceptionDetails` 를 함께 보고하게 짤 것.
+  - **미검출 변이가 항상 하네스 탓은 아니다 — 죽은 코드의 신호일 수 있다.** `min-width: 0` 을 지워도
+    57건이 그대로 통과했는데, 원인은 **`overflow: hidden` 이 flex 자동 최소 크기(`min-width: auto`)를
+    0 으로 만들기 때문**이었다. 선언도 주석("없으면 ellipsis 가 안 먹는다")도 틀려서 지우고 진짜 이유를 적었다.
+    `min-width: 0` 이 진짜 필요한 건 `.blog-layout__main` 처럼 `overflow` 가 없는 flex 항목이다.
+  - **'행 클릭 + 안쪽 액션 버튼' 은 핸들러를 행에 두고 안쪽은 초점 전용 버튼으로 둔다.** 버튼 중첩 없이
+    행 전체가 클릭 대상이 되고 키보드도 살아난다. 이때 액션 버튼의 `stopPropagation()` 이 진짜로 필요해져
+    **AC 가 요구한 방어가 죽은 코드가 되지 않는다**(형제 버튼으로 짜면 stopPropagation 이 no-op 이 된다).
+  - **좌표 기반 검증(hover·클릭)은 대상 폭을 실제 사용 폭으로 좁혀 놓고 재라.** 768px 본문 폭에서는
+    긴 제목이 잘리지 않아 "ellipsis 가 안 먹는다" 로 보였다 — US-009 가 쓸 220px(`--blog-sidebar-width`)로
+    줄이고 나서야 클리핑이 관측됐다. `scrollWidth > clientWidth` 는 **컨테이너 폭에 종속**이다.
+  - **`elementFromPoint` 로 '행 여백' 을 클릭하려 하기 전에 여백이 있는지 볼 것.** `.draft-list__item` 은
+    두 버튼이 행을 꽉 채워 여백이 없어서, 오른쪽 끝 좌표가 × 에 맞아 항목이 지워졌다(그 뒤 검사들이 연쇄로 깨진다).
+  - **CDP `returnByValue` 는 결과에 `NaN` 이 섞이면 값 전체를 `undefined` 로 준다.**
+    `parseFloat(getComputedStyle(el).lineHeight)` 는 `lineHeight: normal` 에서 NaN 이다 — 줄 수를 세려면
+    높이 비교 같은 다른 지표를 쓸 것.
+  - **US-009 가 받아갈 것**: `<DraftList>` 는 `onSelect(id)` 만 올리므로 **현재 draft 를 먼저 `upsertDraft` 한 뒤
+    `writeActiveId(다음 id)`** 하는 순서는 호출부가 지켜야 한다. 활성 항목을 지웠을 때 다음 항목으로 옮기는 것도
+    호출부 몫이다(컴포넌트는 삭제 사실만 알린다). `.editor-layout` 은 `.blog-layout` 의 음수 margin 패턴을
+    그대로 쓰고 사이드바 폭도 220px 로 맞추면 이 컴포넌트의 검증 폭과 일치한다.
 ---

@@ -1888,6 +1888,135 @@ a.series-box__name:hover {
   }
 }
 
+/* ── Draft 목록 (/write) ──────────────────────────────────────
+   내부 표현만 갖는다. 에디터 좌측 2단 배치와 좁은 화면 숨김은 페이지 레이아웃
+   (.editor-layout) 쪽이다 — .blog-sidebar / .blog-layout 과 같은 역할 분담. */
+
+.draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.draft-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 사이드바 제목의 톤을 .blog-sidebar__title 과 맞춘다(둘 다 본문 옆 보조 목록이다). */
+.draft-list__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+.draft-list__new {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.draft-list__new:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.draft-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 제목 버튼 + × 한 줄. 클릭(전환) 대상은 이 행 전체다. */
+.draft-list__item {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.draft-list__item:hover {
+  background: var(--color-surface-hover);
+}
+
+/* 활성 항목. hover 뒤에 와야 강조가 지워지지 않는다(.editor__tab 과 같은 규칙). */
+.draft-list__item[data-active='true'],
+.draft-list__item[data-active='true']:hover {
+  background: var(--color-accent-soft);
+}
+
+/* 제목은 한 줄로 자른다. overflow: hidden 이 flex 자동 최소 크기(min-width: auto)까지 0 으로
+   만들어 주므로 .blog-layout__main 과 달리 min-width: 0 이 따로 필요 없다 —
+   overflow 를 visible 로 되돌리면 그때는 같이 넣어야 ellipsis 가 산다. */
+.draft-list__select {
+  flex: 1;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.draft-list__item:hover .draft-list__select {
+  color: var(--color-accent);
+}
+
+.draft-list__item[data-active='true'] .draft-list__select {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* 태그 칩의 제거 버튼(.tag-chip__remove)과 같은 성격 — 배경 없이 색으로만 알린다. */
+.draft-list__remove {
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.draft-list__remove:hover {
+  color: var(--color-danger);
+}
+
+.draft-list__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+}
+
 /* ── PDF 저장 버튼 ────────────────────────────────────────── */
 
 /* 페이지 제목 줄 우측에 놓는 버튼. 인쇄물에서 자기 자신이 빠지는 규칙은
