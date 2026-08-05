@@ -238,7 +238,10 @@ a {
 }
 
 /* 좁은 화면에서는 여백을 줄여 헤더 한 줄을 유지한다
-   (항목이 늘어나면 여기 값도 다시 확인할 것). */
+   (항목이 늘어나면 여기 값도 다시 확인할 것).
+   탭이 3개(Blog/Portfolio/Resume)가 되면서 360px 는 여백만으로 못 맞춘다 —
+   한 줄에 남길 우선순위는 로고 + 탭 + 테마 토글이고, 소유자용 글쓰기 버튼을 뺀다
+   (/write/ 는 URL 로 접근 가능하고 에디터 자체가 넓은 화면용이다). */
 @media (max-width: 560px) {
   .site-header__inner {
     gap: var(--space-2);
@@ -250,7 +253,11 @@ a {
   }
 
   .site-nav__link {
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .site-header__write {
+    display: none;
   }
 }
 

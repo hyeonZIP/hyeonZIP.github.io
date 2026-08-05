@@ -110,8 +110,15 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 사이드바가 `null` 일 때(태그·시리즈가 전부 빔)의 1단 복귀는 `:not(:has(.blog-sidebar))` 가 맡는다 —
 "둘 다 비면 안 그린다" 는 규칙이 컴포넌트에만 남게 하려는 것이다. 좁은 화면(≤900px) 숨김은 에디터와 같은 경계다.
 
+사이트 헤더의 탭은 `components/site-header.tsx` 의 `NAV_ITEMS` 셋(Blog `/` · Portfolio `/portfolio/` · Resume `/resume/`)이다.
+Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므로 **블로그 하위 경로를 추가하면 여기도 고쳐야 한다**
+(블로그 탭 안의 보기 전환은 `blog-views-nav.tsx` 쪽이다 — 둘은 별개다).
+
 헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
 `.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
+**탭이 3개가 되면서 360px 는 여백 축소만으로 맞출 수 없다** — 그래서 `≤560px` 에서 `.site-header__write` 를 숨긴다.
+한 줄에 남길 우선순위는 **로고 + 탭 + 테마 토글**이고 소유자용 글쓰기 버튼이 먼저 빠진다
+(`/write/` 는 URL 로 접근 가능하고 에디터 자체가 넓은 화면용이다). 항목을 더 늘리려면 이 우선순위부터 다시 정할 것.
 
 ## 에디터 (/write)
 

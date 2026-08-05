@@ -57,8 +57,8 @@
         "Verify in browser using dev-browser skill (360px / 560px / 데스크톱 폭에서 한 줄 유지 및 탭 활성 표시)"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "NAV_ITEMS 를 Blog(/) / Portfolio(/portfolio/) / Resume(/resume/) 3개로. Blog match 는 기존대로 /·/posts·/tags·/series 를 덮고 Resume 은 startsWith('/resume'). aria-label='주요 메뉴'·data-active·aria-current 그대로. **한 줄 유지가 여백만으로는 안 됐다** — 변경 전 360px 에서 이미 6px 초과였고(client 345) 영문 3탭이 65px 를 더해 71px 초과가 됐다. 여백을 최대로 줄여도(패딩 8·gap 4·링크 padding 4) 356px 라 못 맞춘다. 그래서 ≤560px 에서 .site-nav__link 의 padding-inline 을 --space-1 로 줄이고 **.site-header__write 를 숨겼다**(우선순위 = 로고+탭+토글, /write/ 는 URL 접근 가능 + 에디터가 넓은 화면용). 결과 360px 329px<=345 · 561px 에서는 글쓰기 버튼 정상 표시. CDP 검증 27건 통과(탭 3개·경로 6종 활성·--color-accent·360/400/560/561/900/1200px 한 줄+가로넘침0+겹침없음·글쓰기 숨김 경계 양쪽·정적 HTML 링크·한글 라벨 부재·light/dark). 변이 5종(Resume 탭 제거 2건 / Blog match 에서 /tags 누락 1건 / 좁은 화면 CSS 되돌림 7건 / aria-label 변경 1건 / Resume match 오타 1건)이 모두 검출됨."
     },
     {
       "id": "US-004",
