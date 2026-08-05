@@ -296,6 +296,25 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
 - 상세 헤더는 `.post-header` 가 아니라 `.portfolio-header`(flex + gap)다. 칩·링크 줄이 더 있어서
   `.page-title` 의 아래 여백을 `.portfolio-header .page-title` 에서 0 으로 지운다.
 
+## 이력서
+
+이력(경력·학력·자격증·수상·활동·어학·병역)의 단일 출처는 **`content/resume.md` 의 frontmatter 하나**다
+(포트폴리오는 프로젝트 상세 전용으로 남는다 — 두 데이터 소스를 섞지 말 것).
+로딩은 `lib/resume.ts` 의 `getResume()` 단일 진입점이고 `lib/posts.ts`/`lib/portfolio.ts` 와 같은 모양,
+`node:fs` 를 쓰므로 **서버 전용**이다.
+
+- **frontmatter 값에는 전부 따옴표를 씌운다.** `date: 2024.05` 는 YAML 이 숫자로, `2024-05-01` 은 `Date` 로
+  파싱해 로더의 문자열 타입 가드에서 걸러진다 — 항목이 조용히 통째로 사라진다.
+- **필수 필드(스키마에서 `?` 가 없는 것)가 비면 그 항목을 버린다.** 선택 필드는 `null`,
+  배열이 아닌 섹션은 빈 배열이다. 빈 섹션도 `[]` 로 남기고 **"안 그린다" 판단은 화면이 한다**.
+- 섹션의 **표시 이름·순서는 `SECTION_LABELS`/`SECTION_ORDER` 가 단일 출처**다(`lib/portfolio.ts` 의
+  `LINK_LABELS` 패턴). 화면에서 다시 정렬하거나 라벨 문자열을 직접 갖지 말 것.
+- 섹션마다 필드 이름이 다르지만(`company`/`school`/`name`/`status` …) UI 는 그걸 몰라야 한다 —
+  **`resumeSections(resume)` 가 `{ 기간 | 제목 · 부제 | 설명 }` 3단으로 접어서** `SECTION_ORDER` 순서로 준다.
+  섹션을 추가하면 타입·라벨·이 매핑 세 곳을 같이 고친다.
+- `content/resume.md` 가 없어도 빌드가 깨지지 않는다(ENOENT 만 빈 `Resume` 로 흡수하고
+  YAML 파싱 실패 등 다른 오류는 그대로 던진다 — 데이터가 조용히 사라지는 게 더 나쁘다).
+
 ## 글쓰기 스킬 (.claude/skills/)
 
 러프한 메모를 **블로그 본문 마크다운 초안**으로 바꾸는 Claude Code 프로젝트 스킬을 저장소에 커밋해 둔다
