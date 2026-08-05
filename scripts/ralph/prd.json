@@ -77,8 +77,8 @@
         "Verify in browser using dev-browser skill (다크 테마 상태에서 인쇄 미리보기가 흰 배경 + 검은 글자인지 확인)"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "components/print-button.tsx('use client', window.print() 한 줄, .print-button.print-hide) + app/globals.css 끝에 '.print-button' 화면 스타일 + @media print 블록. 인쇄 블록은 --color-*/--code-* 를 라이트 값으로 재정의(:root/[data-theme=dark]/[data-theme=light] 세 셀렉터, 특이도가 같아 파일 끝 순서로 이긴다) + body 흰 배경·검은 글자, 숨김 6종(.site-header/.theme-toggle/.print-hide/.comments/.post-stats/.blog-sidebar, display:none !important — .blog-layout > .blog-sidebar 처럼 더 높은 특이도를 덮어야 한다), .site-main max-width/padding 해제 + .blog-layout/.editor 음수 margin 해제, break-inside/break-after, 링크는 검은 글자·밑줄 없음(.markdown a 를 명시적으로 다시 덮는다) + a::after content:none. .site-shell min-height:0 은 vh 가 용지 높이로 잡혀 빈 페이지가 생기는 걸 막는다. **소비자가 없어 검증용으로만 /resume 에 임시 마운트 후 원복**(그 상태 빌드에서 /resume 305B — US-005 가 붙일 때의 예상치). 최종 빌드는 /resume 120B·First Load 전 페이지 동일(103/106/107/110kB) = 화면 무영향. CDP(Emulation.setEmulatedMedia) 55건 통과: dark 상태 print 에서 흰 배경·검은 글자·헤더/버튼 숨김·본문이 용지 폭 전체(1400=1400), screen 복귀 후 원상태, 글 상세(댓글 숨김·링크 검정 무밑줄·codeblock break-inside), /tags(사이드바 숨김·margin-inline 0), light 테마도 동일. 변이 8종 전부 검출(토큰 재정의 제거 4건 / .site-header 제거 2건 / .print-hide 제거 2건 / .site-main 해제 제거 5건 / 음수 margin 해제 제거 3건 / break 규칙 제거 6건 / .markdown a 누락 1건 / @media print 밖으로 누출 2건). 푸터(.site-footer)는 AC 숨김 목록에 없어 인쇄물에 남긴다."
     },
     {
       "id": "US-005",

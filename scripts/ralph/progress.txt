@@ -182,6 +182,19 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   US-003 의 변이 B 가 "하네스가 못 잡는다" 로 보인 원인이 이거였다(실제로는 변이가 적용조차 안 됐다).
   **변이 검증에서 '실패 0건' 이 나오면 하네스를 의심하기 전에 `diff` 로 변이가 먹었는지부터 확인할 것.**
   파이프가 든 코드를 건드릴 땐 `s{…}{…}` 처럼 다른 구분자를 쓴다.
+- **CSS 문자열 치환에는 perl 말고 python `str.replace` 를 쓸 것.** `s{…}{…}` 는 replacement 안의 중괄호가
+  구분자와 짝이 안 맞아 터지고(CSS 는 중괄호투성이다), `s|…|…|` 는 위의 `\|\|` 함정이 있다.
+  python 은 **패턴을 못 찾으면 그 사실을 보고**하게 만들 수 있어 "변이가 안 먹었는데 하네스 탓" 오독을 막는다.
+- **`@media print` 검증은 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 이면 끝난다.**
+  인쇄 대화상자가 필요 없고 `media:'screen'` 으로 되돌려 **"규칙이 미디어 블록 밖으로 안 샜는가"까지 같은 하네스**로 본다.
+  이 override 는 **WebSocket 세션이 끊겨도 남으므로** 하네스 시작에서 `media: ''` 로 먼저 지울 것.
+- **CSS 만 바꾸는 변이 검증은 소스 대신 `out/_next/static/css/*.css` 를 직접 고친다.** 재빌드 없이 8종을 2분에 돌린다.
+  단 Next 가 `page-break-*` 같은 접두사를 붙이므로 **빌드된 문자열을 먼저 읽고** 패턴을 쓸 것.
+- **`display: inline-flex` 인 요소도 flex 컨테이너의 자식이면 computed 값은 `flex` 다**(blockify).
+  `getComputedStyle(el).display` 로 단언할 때 부모를 볼 것 — "CSS 가 안 먹었나?" 로 오판하기 쉽다.
+- **조건부 렌더라 페이지에 없는 요소·본문에 없는 태그의 CSS 규칙은 임시 노드를 심어 확인한다**
+  (`document.createElement` → class 부여 → `getComputedStyle` → `remove()`).
+  `content/posts/*.md` 에는 **링크가 하나도 없어** `.markdown a` 를 셀렉터로 못 찾는다.
 
 ---
 
@@ -295,4 +308,54 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   - **US-010(표기 통일) 로 넘길 것**: `/resume/` 의 `metadata.title` 이 `'Resume'` 이라 다른 페이지의
     `'… | hyeonZIP'` 접미사 관례와 다르다(layout 에 `title.template` 이 없다). 헤더 라벨은 이제 영문이지만
     글쓰기 버튼 문구('글쓰기')와 `aria-label`('주요 메뉴')은 한글로 남아 있다 — US-010 범위인지 판단이 필요하다.
+---
+
+## 2026-08-05 - US-004
+- 인쇄 규칙의 단일 출처(`@media print`)와 PDF 버튼 컴포넌트를 만들었다. 배치는 US-005/006 담당이라 소비자는 아직 없다.
+- 파일 변경:
+  - `components/print-button.tsx` (신규) — `'use client'`, `window.print()` 호출 한 줄. `.print-button .print-hide`
+  - `app/globals.css` — `.print-button` 화면 스타일(`.portfolio-link` 톤) + 파일 끝에 `@media print` 블록
+  - `CLAUDE.md` — `## 인쇄 / PDF 저장` 절 추가
+- `@media print` 블록 구성:
+  - `--color-*`/`--code-*` 를 라이트 값으로 재정의(`:root, [data-theme='dark'], [data-theme='light']`) + `body { background:#fff; color:#000 }`
+  - 숨김 6종: `.site-header` / `.theme-toggle` / `.print-hide` / `.comments` / `.post-stats` / `.blog-sidebar` (`display:none !important`)
+  - `.site-main { max-width:none; padding:0 }` · `.blog-layout, .editor { width:auto; margin-inline:0 }` (용지 폭 다 쓰기)
+  - `.site-shell { min-height: 0 }` — `100vh` 가 용지 높이로 잡혀 빈 페이지가 생기는 걸 막는다
+  - `break-inside: avoid`(섹션·카드·코드블럭·표·이미지) / `break-after: avoid`(h1~h4)
+  - 링크는 `color: inherit; text-decoration: none` + `a::after { content: none }` (URL 을 괄호로 덧붙이지 않는다)
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. **First Load JS 전 페이지 동일**(`/` 107kB · `/portfolio` 106kB ·
+    `/posts/[slug]` 110kB · `/resume` 120 B/103kB) — 화면 렌더 무영향의 근거
+  - **CDP `Emulation.setEmulatedMedia` 55건 통과**: dark 테마인 채로 print 에뮬레이션 → 흰 배경·검은 글자·헤더/토글/버튼 숨김·
+    `.site-main` 폭 = 용지 폭(1400=1400), `screen` 복귀 시 전부 원상태, 글 상세(댓글 숨김·`.markdown a` 검정+무밑줄·
+    `.codeblock` break-inside·`--code-text` 검정), `/tags`(사이드바 숨김·`.blog-layout` margin 0·용지 폭 전체), light 테마 동일.
+    클릭 → `window.print()` 1회(스텁 카운트). 스크린샷 `/tmp/us004-resume-print.png`
+  - **변이 8종 전부 검출**: 토큰 재정의 제거 4건 / `.site-header` 제거 2건 / `.print-hide` 제거 2건 /
+    `.site-main` 해제 제거 5건 / 음수 margin 해제 제거 3건 / break 규칙 제거 6건 / `.markdown a` 누락 1건 /
+    `@media print` 밖으로 누출 2건(화면 검사가 잡는다)
+- **Learnings for future iterations:**
+  - **인쇄 CSS 는 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 로 전부 검증된다.**
+    인쇄 대화상자를 띄울 필요가 없고, `media:'screen'` 으로 되돌려 **"규칙이 밖으로 새지 않았는가"까지 같은 하네스**로 본다.
+    이 override 는 **WebSocket 세션이 끊겨도 남으므로** 하네스 시작에서 `media: ''` 로 먼저 지울 것 —
+    안 지우면 다음 실행의 첫 검사가 "화면인데 배경이 희다" 로 이상하게 실패한다(실제로 겪었다).
+  - **빌드 산출물 CSS(`out/_next/static/css/*.css`)를 직접 고치면 변이 검증에 재빌드가 필요 없다.** 검증 대상이
+    CSS 규칙 자체라 결과가 같고 8종이 2분이면 끝난다(재빌드였다면 3분+). Next 가 `page-break-*` 접두사를 붙여주므로
+    변이 패턴은 **빌드된 문자열을 먼저 보고** 쓸 것. 끝나면 원본 문자열로 되돌려 `==` 로 확인한다.
+  - **CSS 치환에 perl `s{…}{…}` 를 쓰지 말 것.** 이 저장소 CSS 는 중괄호투성이라 replacement 안의 `{`/`}` 가
+    구분자와 짝이 안 맞아 "Substitution replacement not terminated" 가 난다(US-003 의 `\|\|` 사고와 같은 계열).
+    **python `str.replace` + `if old not in text: 못 찾음 보고`** 가 안전하다 — 변이가 안 먹은 것을
+    "하네스가 못 잡는다" 로 오독하는 경로를 원천 차단한다.
+  - **`display: inline-flex` 는 flex 컨테이너의 자식이면 computed 값이 `flex` 다**(blockify).
+    `.theme-toggle`(부모 `.site-header__inner` 가 flex)은 `flex`, `.print-button`(부모가 블록)은 `inline-flex` 로 읽힌다 —
+    "CSS 가 안 먹었나?" 로 오판하기 쉽다.
+  - **테마를 바꾼 직후 `getComputedStyle` 은 transition 때문에 이전 값을 준다**(`body` 에 120ms transition).
+    앞선 실행이 localStorage 에 남긴 테마와 다른 값을 심을 때만 드러나서, **하네스를 두 번째 돌릴 때 처음 실패**한다.
+    테마 변경 후 400ms 대기를 기본으로 넣을 것.
+  - **본문 마크다운에 링크가 하나도 없다**(`content/posts/*.md` 전체). `.markdown a` 같은 규칙은 셀렉터로 못 찾으니
+    임시 노드를 심어(`__probeLink`) 확인한다. 조건부 렌더라 페이지에 없는 `.post-stats`/`.comments`/`.blog-sidebar` 도 같은 방식.
+  - **US-005/006 이 받아갈 것**: 버튼은 `<PrintButton />` 하나만 놓으면 되고(인쇄 시 자기 자신은 `.print-hide` 로 빠진다),
+    `/resume` 에 붙이면 페이지 크기가 120 B → **305 B** 가 된다(클라이언트 컴포넌트 payload, First Load 는 103kB 그대로).
+    포트폴리오 상세의 **외부 링크 URL 노출**과 **코드블럭 줄바꿈**은 US-006 범위라 이번 블록에 넣지 않았다.
+  - **푸터(`.site-footer`)는 숨기지 않았다** — AC 의 숨김 목록에 없어서다. 인쇄물 마지막 줄에 `© hyeonZIP` 이 남는다.
+    US-005 의 인쇄 미리보기 확인에서 거슬리면 그때 `.print-hide` 를 달거나 숨김 목록에 추가할 것(규칙은 이미 한 곳에 있다).
 ---

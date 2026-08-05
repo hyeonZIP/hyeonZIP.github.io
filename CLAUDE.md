@@ -335,6 +335,25 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
   (기간 미기재 병역 등)이 1열로 흘러들어 줄이 어긋나는 걸 막는다. 1단으로 펴는 `≤560px` media query 에서는
   `grid-column: auto` 로 **되돌려야 한다**(1열 그리드에 `2` 가 남으면 암묵 열이 생긴다).
 
+## 인쇄 / PDF 저장
+
+PDF 는 라이브러리 없이 **인쇄용 CSS + `window.print()`** 로 만든다(파일명·용지·여백은 브라우저 인쇄 대화상자 소관).
+버튼은 `components/print-button.tsx`(`'use client'`, 하는 일은 `window.print()` 호출 하나)이고
+**인쇄물의 모양은 전부 `app/globals.css` 의 `@media print` 블록 하나가 정한다**.
+
+- **인쇄 블록에서 `--color-*` 토큰을 라이트 값으로 다시 정의한다.** `:root` 에 다크 값이 있고 라이트는
+  `[data-theme='light']` 에만 있으므로, 재정의를 빼면 **다크 테마 상태에서 다크 배경 그대로 인쇄된다**.
+  셀렉터(`:root, [data-theme='dark'], [data-theme='light']`)는 특이도가 같아 **파일 끝이라는 순서로** 이긴다 —
+  블록을 파일 중간으로 옮기지 말 것. 배경은 `print-color-adjust: exact` 로 강제하지 않는다(잉크·가독성).
+- **인쇄에서 빼고 싶은 요소에는 새 규칙 대신 `.print-hide` 를 붙인다.** PDF 버튼 자신이 그렇게 사라진다.
+  고정 숨김 목록은 헤더·테마 토글·댓글(`.comments`)·조회수 바(`.post-stats`)·블로그 사이드바다.
+- 본문 폭 제한(`.site-main`)과 음수 `margin-inline` 패턴(`.blog-layout`/`.editor`)은 인쇄에서 **해제**해 용지 폭을 다 쓴다.
+  **음수 margin 화면을 새로 만들면 이 목록에 추가할 것** — 안 하면 인쇄물이 한쪽으로 밀린다.
+- **모든 규칙은 `@media print` 안에만 둔다.** 한 줄이라도 밖으로 새면 화면이 같이 바뀐다(변이 H 가 이걸 잡는다).
+- 검증은 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 이다. 실제 인쇄 대화상자가 필요 없고
+  **`screen` 으로 되돌려 화면 렌더가 그대로인지까지 한 번에** 본다. 이 override 는 세션이 끊겨도 남으므로
+  하네스 시작에서 `media: ''` 로 먼저 지울 것.
+
 ## 글쓰기 스킬 (.claude/skills/)
 
 러프한 메모를 **블로그 본문 마크다운 초안**으로 바꾸는 Claude Code 프로젝트 스킬을 저장소에 커밋해 둔다

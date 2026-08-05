@@ -1869,3 +1869,147 @@ a.series-box__name:hover {
     display: none;
   }
 }
+
+/* ── PDF 저장 버튼 ────────────────────────────────────────── */
+
+/* 페이지 제목 줄 우측에 놓는 버튼. 인쇄물에서 자기 자신이 빠지는 규칙은
+   클래스(.print-hide)로만 표현하고 아래 @media print 블록이 실제로 숨긴다. */
+.print-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.print-button:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* ── 인쇄 / PDF (@media print) ────────────────────────────────
+   인쇄 규칙의 단일 출처. **모든 규칙은 이 블록 안에만 둔다** — 밖으로 새면 화면이 같이 바뀐다.
+   인쇄에서 빼고 싶은 요소는 새 규칙 대신 .print-hide 를 붙일 것.
+
+   :root 에 다크 값이 들어 있으므로(라이트 값은 [data-theme='light'] 에만 있다)
+   여기서 토큰을 라이트 값으로 다시 정의하지 않으면 **다크 배경 그대로 인쇄된다**.
+   셀렉터 3개는 같은 특이도라 파일 끝이라는 순서로 이긴다. */
+@media print {
+  :root,
+  [data-theme='dark'],
+  [data-theme='light'] {
+    --color-bg: #ffffff;
+    --color-bg-elevated: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-hover: #ffffff;
+    --color-border: #d0d3d8;
+    --color-text: #000000;
+    --color-text-muted: #444a52;
+    --color-accent: #000000;
+    --color-accent-strong: #000000;
+    --color-accent-soft: transparent;
+    --color-header-bg: #ffffff;
+    --color-success: #000000;
+    --color-danger: #000000;
+    --shadow-sm: none;
+    --shadow-md: none;
+
+    --code-bg: #ffffff;
+    --code-bar-bg: #ffffff;
+    --code-border: #d0d3d8;
+    --code-text: #000000;
+    --code-comment: #444a52;
+    --code-keyword: #000000;
+    --code-string: #000000;
+    --code-number: #000000;
+    --code-function: #000000;
+    --code-type: #000000;
+    --code-variable: #000000;
+    --code-attr: #000000;
+    --code-meta: #000000;
+    color-scheme: light;
+  }
+
+  /* 배경은 인쇄하지 않는 게 기본값이라 '흰 종이 + 검은 글자' 로 간다
+     (print-color-adjust: exact 로 배경을 강제하지 않는다 — 잉크·가독성). */
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  /* 화면에만 있는 것들. 특이도가 더 높은 규칙(.blog-layout > .blog-sidebar 등)도
+     확실히 덮도록 !important 를 쓴다. */
+  .site-header,
+  .theme-toggle,
+  .print-hide,
+  .comments,
+  .post-stats,
+  .blog-sidebar {
+    display: none !important;
+  }
+
+  /* 뷰포트 높이는 용지 높이로 잡혀 빈 페이지를 만들 수 있다. */
+  .site-shell {
+    min-height: 0;
+  }
+
+  /* 본문 폭 제한을 풀어 용지 폭을 다 쓴다. */
+  .site-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* 부모보다 넓어지려고 음수 margin-inline 을 쓰는 화면들 — 용지에서는 그냥 폭 전체다. */
+  .blog-layout,
+  .editor {
+    width: auto;
+    margin-inline: 0;
+  }
+
+  /* 항목이 페이지 경계에서 반으로 잘리지 않게. */
+  .resume-section,
+  .resume-entry,
+  .post-card,
+  .portfolio-card,
+  .series-box,
+  .codeblock,
+  blockquote,
+  table,
+  figure,
+  img {
+    break-inside: avoid;
+  }
+
+  /* 제목만 앞 페이지에 남는 것을 막는다. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  /* 링크는 밑줄 없는 검은 글자로. URL 을 괄호로 덧붙이지 않는다(이력서가 지저분해진다).
+     .markdown a 는 화면에서 강조색 + 밑줄이라 같은 특이도로 여기서 다시 덮는다. */
+  a,
+  .markdown a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a::after {
+    content: none;
+  }
+}
