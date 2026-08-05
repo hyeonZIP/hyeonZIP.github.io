@@ -11,9 +11,9 @@ import { TAGS_PATH } from '@/lib/tags';
 export type BlogView = 'posts' | 'tags' | 'series';
 
 const VIEWS: readonly { id: BlogView; href: string; label: string }[] = [
-  { id: 'posts', href: '/', label: '글' },
-  { id: 'tags', href: TAGS_PATH, label: '태그' },
-  { id: 'series', href: SERIES_PATH, label: '시리즈' },
+  { id: 'posts', href: '/', label: 'Posts' },
+  { id: 'tags', href: TAGS_PATH, label: 'Tags' },
+  { id: 'series', href: SERIES_PATH, label: 'Series' },
 ];
 
 export function BlogViewsNav({ current }: { current: BlogView }) {

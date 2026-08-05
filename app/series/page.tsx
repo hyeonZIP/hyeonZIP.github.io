@@ -7,7 +7,7 @@ import { SeriesFilter } from '@/components/series-filter';
 import { SeriesFilterView } from '@/components/series-filter-view';
 import { getAllPostMeta, getAllSeries, getAllTags } from '@/lib/posts';
 
-export const metadata: Metadata = { title: '시리즈' };
+export const metadata: Metadata = { title: 'Series' };
 
 /**
  * 시리즈 뷰. 시리즈 요약과 글은 빌드 타임에 모두 내려주고, `?series=` 선택만 클라이언트에서 읽는다
@@ -23,7 +23,7 @@ export default async function SeriesPage() {
   return (
     // 사이드바는 <Suspense> 바깥이라 CSR bail-out 과 무관하게 정적 HTML 에 남는다.
     <BlogLayout tags={tags} series={series}>
-      <h1 className="page-title">시리즈</h1>
+      <h1 className="page-title">Series</h1>
       <BlogViewsNav current="series" />
 
       <Suspense fallback={<SeriesFilterView series={series} posts={posts} selectedSeries={null} />}>

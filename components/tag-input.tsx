@@ -112,7 +112,7 @@ export function TagInput({ tags, options, onChange }: TagInputProps) {
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder="태그를 입력하고 Enter (기존 태그는 자동완성됩니다)"
-          aria-label="태그"
+          aria-label="Tags"
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
@@ -121,7 +121,7 @@ export function TagInput({ tags, options, onChange }: TagInputProps) {
         />
 
         {open ? (
-          <ul className="tag-input__suggestions" id={listId} role="listbox" aria-label="태그 자동완성">
+          <ul className="tag-input__suggestions" id={listId} role="listbox" aria-label="Tags 자동완성">
             {suggestions.map(({ tag, count }, index) => (
               <li
                 key={tag}

@@ -199,8 +199,8 @@
         "Verify in browser using dev-browser skill (블로그 3개 뷰 + 사이드바 + 에디터 라벨, 태그 필터 동작 유지)"
       ],
       "priority": 10,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "적용 규칙: **분류 이름이 단독으로 쓰인 자리만 영문**(탭·섹션 제목·H1·metadata.title·필드 라벨), 문장·빈 상태·개수 표기는 한국어 본문이라 그대로. 문장 안에 들어간 분류 이름은 **그 단어만 교체**(`Series (없으면 비워두세요)` / `전체 Tags` / `Tags 자동완성`) — 문장까지 영어로 바꾸면 사이트 나머지와 어긋난다. AC 열거분: blog-views-nav(Posts/Tags/Series) · blog-sidebar h2(Tags/Series) · /tags//series/ 의 H1+metadata.title · 에디터(Series / Series order / Tags). AC6('접근성 텍스트를 화면 표기와 맞춘다') 로 같은 요소의 aria-label 도 함께: `.tag-cloud`(전체 Tags) · `.series-list`(전체 Series) · `.tag-chips`(Tags, 카드는 `{제목} Tags`) · `.series-box`(라벨 'Series' + `Series: {명}`). **분류 이름이 안 든 접근성 문구는 그대로 뒀다**(주요 메뉴·블로그 보기·보기 전환) — US-003 의 '기존 접근성 속성 유지' 와 같은 선. 덤으로 US-002 가 US-010 에 넘긴 숙제인 **metadata.title 접미사 관례**를 정리했다: `app/layout.tsx` 에 title.template 이 없어 자동으로 안 붙으므로 `/portfolio/` 만 갖고 있던 '포트폴리오 | hyeonZIP' 을 'Portfolio' 로 바꿔 Tags/Series/Resume 과 같은 맨 이름으로 통일. AC5 는 **`lib/` 이 diff 에 0 파일**인 것으로 확인(URL·쿼리·frontmatter·localStorage 키는 표시 문자열과 무관한 상수다). out/ 에서 /tags/?tag= 6종 · /series/?series= 2종이 세 뷰 모두 그대로. **CDP 65건 통과**(3개 뷰 × 탭·활성·aria-current·href·사이드바 제목·한글 잔존 0 / H1·title 4종 / 태그·시리즈 칩 클릭 → 쿼리 형식·경로·선택 강조·필터 결과 / 사이드바 href 전수 / 에디터 5종 + datalist·자동완성 동작 유지 / 글 상세 series-box·tag-chips / 헤더 3탭 회귀 / 360·560·900·1200px × 3뷰 가로 넘침 0). **변이 7종 전부 검출**(M1 탭 라벨 되돌림 10건 / M2 사이드바 6건 / M3 H1+title 2건 / M4 에디터 라벨 6건 / M5 태그 라벨 2건 / **M6 TAG_QUERY_PARAM 을 't' 로 = AC5 위반 2건** / M7 series-box 2건). typecheck/lint/build 통과, First Load JS 전 페이지 동일(/ 107kB · /tags 108kB · /series 109kB · /write 203kB). 남긴 것: `/write/` 의 metadata.title 은 '글쓰기' 그대로(PRD 의 영문 목록 Blog/Portfolio/Resume/Posts/Tags/Series 밖이고 US-011 이 노출을 다룬다), `.tag-input__hint`('기존 태그')·빈 상태 문구·`{태그} 태그 제거` 같은 동작 설명은 한국어 본문 규칙에 따라 유지."
     },
     {
       "id": "US-011",

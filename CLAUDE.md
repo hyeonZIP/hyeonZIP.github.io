@@ -90,7 +90,7 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 **필터 뷰가 정렬·필터까지 클라이언트에서 하면 그 규칙도 fs 비의존 모듈에 있어야 한다**
 (`postsInSeries`/`bySeriesOrder` 가 `lib/series.ts` 에 있고 `lib/posts.ts` 가 그걸 쓴다 — 반대 방향이 아니다).
 
-블로그 탭 안의 보기 전환(글/태그/시리즈)은 `components/blog-views-nav.tsx` 다.
+블로그 탭 안의 보기 전환(Posts/Tags/Series)은 `components/blog-views-nav.tsx` 다.
 활성 항목을 `usePathname()` 이 아니라 **`current` prop** 으로 받아 서버 컴포넌트로 남겼다 —
 보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
 `VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
@@ -119,6 +119,25 @@ Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므�
 **탭이 3개가 되면서 360px 는 여백 축소만으로 맞출 수 없다** — 그래서 `≤560px` 에서 `.site-header__write` 를 숨긴다.
 한 줄에 남길 우선순위는 **로고 + 탭 + 테마 토글**이고 소유자용 글쓰기 버튼이 먼저 빠진다
 (`/write/` 는 URL 로 접근 가능하고 에디터 자체가 넓은 화면용이다). 항목을 더 늘리려면 이 우선순위부터 다시 정할 것.
+
+### 라벨 표기 규칙
+
+**분류 이름은 영문, 나머지 한국어 UI 문구는 그대로**다. 영문인 것은 *이름으로 단독으로 쓰이는 자리*뿐이다 —
+헤더 탭(Blog/Portfolio/Resume), 보기 전환 탭(Posts/Tags/Series), 사이드바 섹션 제목(Tags/Series),
+`/tags/`·`/series/` 의 H1 과 `metadata.title`, 에디터 필드 라벨(Series / Series order / Tags).
+안내 문장·빈 상태·개수 표기(`태그 5개`, `아직 시리즈가 없습니다`)는 **한국어 본문이라 건드리지 않는다**.
+문장 안에 분류 이름이 들어가면 **그 단어만 갈아끼운다**(`Series (없으면 비워두세요)`, `전체 Tags`) —
+문장까지 영어로 바꾸면 사이트의 나머지와 어긋난다.
+
+- **`aria-label` 은 눈에 보이는 라벨을 따라간다.** 같은 것을 화면은 `Tags`, 스크린리더는 `태그` 로 부르면 안 된다
+  (`.tag-cloud`/`.series-list`/`.tag-chips`/`.series-box` 의 `aria-label` 이 이래서 같이 바뀌었다).
+  단 **분류 이름이 안 들어간 접근성 문구는 그대로 둔다** — `주요 메뉴`·`블로그 보기`·`보기 전환` 은 한국어다.
+- **`metadata.title` 은 접미사 없이 탭 이름 그대로**다(`Tags` / `Series` / `Portfolio` / `Resume`).
+  `app/layout.tsx` 에 `title.template` 이 없어 `| hyeonZIP` 이 자동으로 붙지 않으므로, 한 페이지만
+  직접 접미사를 달면 브라우저 탭 표기가 갈라진다.
+- **라벨을 바꿔도 URL·쿼리 파라미터·frontmatter 키·localStorage 키는 절대 따라가지 않는다.**
+  `/tags/?tag=` · `/series/?series=` 는 `lib/tags.ts`/`lib/series.ts` 의 상수가 단일 출처이고 표시 문자열과 무관하다
+  (기존 링크·저장본이 깨진다). 라벨만 바꾸는 변경에서 `lib/` 이 diff 에 뜨면 뭔가 잘못된 것이다.
 
 ## 에디터 (/write)
 

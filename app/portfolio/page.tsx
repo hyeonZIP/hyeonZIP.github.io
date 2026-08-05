@@ -3,7 +3,9 @@ import { PrintButton } from '@/components/print-button';
 import { getAllPortfolioMeta } from '@/lib/portfolio';
 
 export const metadata = {
-  title: '포트폴리오 | hyeonZIP',
+  // 접미사 없이 탭 이름 그대로 — layout 에 title.template 이 없어 자동으로 붙지 않고,
+  // Resume/Tags/Series 가 모두 맨 이름이라 여기만 '… | hyeonZIP' 이면 브라우저 탭 표기가 갈라진다.
+  title: 'Portfolio',
 };
 
 export default async function PortfolioPage() {

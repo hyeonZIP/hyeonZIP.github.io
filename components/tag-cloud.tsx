@@ -13,7 +13,7 @@ export function TagCloud({ tags, selectedTag }: { tags: TagCount[]; selectedTag:
   if (tags.length === 0) return null;
 
   return (
-    <ul className="tag-cloud" aria-label="전체 태그">
+    <ul className="tag-cloud" aria-label="전체 Tags">
       {tags.map(({ tag, count }) => {
         const selected = tag === selectedTag;
 

@@ -264,8 +264,8 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
               className="editor__field"
               value={draft.series}
               onChange={update('series')}
-              placeholder="시리즈 (없으면 비워두세요)"
-              aria-label="시리즈"
+              placeholder="Series (없으면 비워두세요)"
+              aria-label="Series"
               list={SERIES_OPTIONS_ID}
             />
             <datalist id={SERIES_OPTIONS_ID}>
@@ -281,8 +281,8 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
               step={1}
               value={draft.seriesOrder}
               onChange={update('seriesOrder')}
-              placeholder="순번"
-              aria-label="시리즈 순번"
+              placeholder="Order"
+              aria-label="Series order"
             />
           </div>
 
