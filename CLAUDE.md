@@ -53,7 +53,8 @@ state 는 hydration 이후에나 맞춰져서 첫 페인트에 깜빡인다.
 fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에서 호출할 수 있다.
 
 - **빌드 타임 렌더 페이지**: 서버 컴포넌트에서 `renderMarkdown()` 을 호출하고 `<MarkdownContent html={...} />` 에 넘긴다
-- **브라우저 실시간 렌더**(에디터 프리뷰): `<MarkdownPreview source={...} />`. 이 경로만 파서가 클라이언트 번들에 포함된다
+- **브라우저 실시간 렌더**(에디터 프리뷰): `<MarkdownPreview source={...} />`. 이 경로만 파서가 클라이언트 번들에 포함된다.
+  선택적 `srcOverrides` 로 이미지 src 만 갈아끼울 수 있다(방금 올린 이미지 — '이미지 첨부 규칙' 절 참고)
 
 `MarkdownContent` 는 클라이언트 컴포넌트지만 **`lib/markdown.ts` 를 임포트하면 안 된다** —
 임포트하는 순간 unified/highlight.js 전체(~90kB)가 클라이언트 번들에 끌려온다.
@@ -146,8 +147,8 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 에디터에 붙인 이미지를 저장소에 올릴 때의 순수 규칙이 여기 모여 있다
 (`IMAGES_CONTENT_DIR` / `ALLOWED_IMAGE_TYPES` / `UNSUPPORTED_IMAGE_MESSAGE` / `isAllowedImage` /
 `imageFilePath` / `imagePublicUrl` / `imageMarkdown` / `uploadingMarkdown` / `pastedImageName` / `insertAt` /
-`replaceFirst` / `encodeBase64` / `fileToBase64`). `lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라
-단독 실행으로 확인할 수 있다.
+`replaceFirst` / `overrideImageSources` / `encodeBase64` / `fileToBase64`).
+`lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라 단독 실행으로 확인할 수 있다.
 
 - **허용 목록의 단일 출처는 모듈 안의 MIME → 확장자 표**다. 새 형식을 지원하려면 표에만 추가한다.
   판정은 `in` 이 아니라 자기 속성만 본다(`'toString'` 이 통과하면 안 된다).
@@ -157,7 +158,10 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
   (UTF-8 문자열 전용)이라 이미지에 쓰면 깨진다. 그래서 전송은 `putFile` 이 아니라
   **`putBase64File`**(이미 인코딩된 내용을 그대로 PUT) 을 쓴다 — `putFile` 은 그 위에 평문 래퍼로 얹혀 있다.
 - 이미지는 리사이즈·압축 없이 원본 그대로 커밋한다. 커밋된 직후에는 Pages 배포 전이라 `/images/…` 가 404 다 —
-  에디터에서 방금 올린 이미지를 보여줘야 하면 로컬 objectURL 로 메울 것.
+  그래서 **에디터 프리뷰만** `overrideImageSources(html, 매핑)` 로 `<img src>` 를 objectURL 로 갈아끼운다
+  (본문·발행 파일은 `/images/…` 그대로다. `MarkdownContent` 는 손대지 않는다 — 발행 글 렌더는 이 규칙을 모른다).
+- **매핑 조회는 원본 키와 `decodeURI` 한 값 둘 다 본다.** 마크다운 렌더러가 URL 을 percent-encoding 해서
+  `/images/스크린샷….png` 가 HTML 에서는 `%EC%8A…` 로 나온다 — 한글 파일명이 전부 여기서 어긋난다.
 
 ### 첨부 UI (components/use-editor-images.ts)
 
@@ -182,6 +186,10 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
   `File.name` 은 읽기 전용이라 `new File([file], name, { type })` 으로 새로 만든다(Blob 참조라 복사가 아니다).
 - `onDragOver` 에서 `preventDefault()` 를 하지 않으면 브라우저가 파일을 열어버리고 `drop` 이벤트 자체가 오지 않는다.
   파일이 아닌 드래그(`dataTransfer.types` 에 `'Files'` 없음)는 기본 동작에 맡길 것.
+- **프리뷰용 objectURL 매핑(`previewSources`)도 이 훅이 들고 있다.** 업로드가 성공한 파일만
+  `{공개 URL → objectURL}` 로 쌓고 **언마운트 때 전부 `revokeObjectURL`** 한다(목록은 state 가 아니라 ref —
+  cleanup 은 마운트 때 건 effect 라 최신 값을 봐야 한다). `post-editor.tsx` 는 이걸 `MarkdownPreview` 에
+  `srcOverrides` 로 넘기기만 한다.
 
 ## 댓글 (Giscus)
 

@@ -91,7 +91,7 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
     setDraft((previous) => ({ ...previous, content: update(previous.content) }));
   }, []);
 
-  const { status: imageStatus, uploadImages } = useEditorImages({ setContent });
+  const { status: imageStatus, uploadImages, previewSources } = useEditorImages({ setContent });
 
   const handleDragOver = useCallback((event: React.DragEvent<HTMLTextAreaElement>) => {
     if (!hasFiles(event.dataTransfer)) return;
@@ -235,7 +235,8 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
 
         <div className="editor__preview">
           {draft.title ? <h1 className="editor__preview-title">{draft.title}</h1> : null}
-          <MarkdownPreview source={previewSource} />
+          {/* 방금 올린 이미지는 배포 전이라 /images/… 가 404 다 — 로컬 사본으로 메운다. */}
+          <MarkdownPreview source={previewSource} srcOverrides={previewSources} />
         </div>
       </div>
     </div>

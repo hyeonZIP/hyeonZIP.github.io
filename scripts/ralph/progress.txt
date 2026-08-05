@@ -98,6 +98,16 @@ Started: Wed Aug  5 13:24:00 KST 2026
 - **headless 기본 창은 600px 이라 페이지 아래쪽 요소가 뷰포트 밖에 있다.** 좌표 기반 API(`caretPositionFromPoint`/`elementFromPoint`)가 조용히 `null` 을 준다 — `--window-size=1400,1400` + `scrollIntoView()` 를 먼저 하고 좌표를 계산할 것.
 - **드롭 대상에서 `onDragOver` 의 `preventDefault()` 를 빼먹으면 `drop` 이벤트가 아예 오지 않는다**(브라우저가 파일을 연다). 파일이 아닌 드래그는 `dataTransfer.types.includes('Files')` 로 걸러 기본 동작에 맡긴다.
 - **React 훅으로 뺀 로직은 `components/` 에 둔다**(`use-editor-images.ts`). `lib/` 은 React 비의존이 규칙이라 훅을 넣으면 그 경계가 깨진다.
+- **마크다운 렌더러는 이미지·링크 URL 을 percent-encoding 한다**(`/images/스크린샷.png` → `/images/%EC%8A%A4….png`).
+  렌더된 HTML 에서 URL 로 무언가를 찾을 땐 **원본 키와 `decodeURI` 한 값 둘 다** 봐야 한다 — ASCII 파일명만 테스트하면 조용히 통과한다.
+  (렌더 결과 확인은 `/tmp` 하네스에서 `renderMarkdown()` 을 직접 불러 보면 5초면 끝난다.)
+- **렌더된 HTML 문자열을 후처리할 땐 `String.replace` 를 콜백으로 쓴다.** replacement 문자열의 `$&`/`$1` 이 패턴으로
+  해석돼 blob URL·파일명이 깨진다(`replaceFirst` 가 `indexOf` 를 쓰는 것과 같은 이유).
+- **objectURL 은 만든 쪽이 목록을 ref 에 모으고 언마운트 effect 에서 revoke 한다.** 목록을 state 로 두면
+  마운트 때 한 번 건 cleanup 이 낡은 값을 본다. 클라이언트 내비게이션(`<Link>` 클릭)으로 언마운트가 실제로 일어나는지는
+  CDP 에서 `URL.revokeObjectURL` 을 감싸 호출을 세면 확인된다.
+- **파생 값이 두 단계면 `useMemo` 도 두 개로 쪼갠다**(원문→HTML, HTML→치환). 하나로 합치면 매핑만 바뀌어도
+  마크다운 파서가 다시 돈다.
 
 ---
 
@@ -191,4 +201,40 @@ Started: Wed Aug  5 13:24:00 KST 2026
     4 는 개행 **뒤**다. 첫 실행의 2건 실패는 코드가 아니라 기대값 오프바이원이었다.
   - 붙여넣기에는 '허용 외 형식' 안내가 없다(막지 않는 게 우선이라 조용히 기본 동작에 맡긴다). 드롭에는 있다 —
     두 경로의 안내가 다르다는 걸 알고 손댈 것.
+---
+
+## 2026-08-05 - US-004 (프리뷰에서 업로드 이미지 즉시 표시)
+- 방금 올린 이미지는 Pages 배포 전이라 `/images/…` 가 404 라서 **에디터 프리뷰에서만** objectURL 로 갈아끼운다.
+  발행되는 본문(textarea 값 = 커밋될 마크다운)은 `/images/…` 그대로다.
+- `lib/editor-images.ts`: `ImageSrcOverrides`(= `ReadonlyMap<string,string>`) 타입 + `overrideImageSources(html, overrides)`
+  순수 함수 추가. `<img …>` 태그를 찾아 그 안의 `src="…"` 만, **매핑에 있는 URL 일 때만** 바꾼다.
+  조회는 원본 키 → `decodeURI(src)` 순서(렌더러가 한글 URL 을 percent-encoding 한다). 치환은 콜백이라 `$&` 안전.
+- `components/use-editor-images.ts`: `previewSources` state(업로드 성공 시 `{공개 URL → objectURL}` 추가) +
+  만든 objectURL 을 ref 에 모아 **언마운트 effect 에서 전부 revoke**. 훅이 반환값에 `previewSources` 를 더했다.
+- `components/markdown-preview.tsx`: 선택적 `srcOverrides` prop. `renderMarkdown` memo 와 치환 memo 를 분리했다.
+  **`components/markdown-content.tsx` 는 손대지 않았다** — 발행 글 렌더는 이 규칙을 모른다(요구사항).
+- `components/post-editor.tsx`: 훅의 `previewSources` 를 `MarkdownPreview` 에 넘기기만 한다(업로드 흐름은 여전히 훅 소관).
+- 파일 변경: `lib/editor-images.ts`, `components/use-editor-images.ts`, `components/markdown-preview.tsx`,
+  `components/post-editor.tsx`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+- 검증:
+  - `/tmp/editor-images-us004.mjs` — 순수 함수 11건 통과(빈 매핑 → 원본 반환, 매핑 밖 URL·`<a href>`·코드 스팬·
+    빈 src(자리표시자) 유지, 한글 percent-encoding src 치환, `$&` 를 포함한 replacement, 깨진 percent-encoding 안전,
+    여러 장 개별 치환, 원문 마크다운 불변). 실제 `renderMarkdown()` 출력으로 단언했다.
+  - `/tmp/us004-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP 13/13 통과:
+    드롭 → 자리표시자 → 치환 뒤 프리뷰 `<img src>` 가 `blob:…` 이고 `naturalWidth > 0`(실제로 그려짐),
+    매핑 밖 `![기존](/images/old.png)` 은 src 유지 + `naturalWidth === 0`(배포 전 404 재현),
+    본문 문자열에 `blob:` 이 새지 않음, PUT 1건, 본문을 비웠다 다시 붙여넣어도 매핑 유지,
+    `/portfolio/` 로 클라이언트 내비게이션 시 `URL.revokeObjectURL` 1건. 스크린샷 `/tmp/us004-preview.png`.
+- `npm run typecheck && npm run lint && npm run build` 통과. `/write` First Load 202kB 유지.
+- **Learnings for future iterations:**
+  - **렌더된 HTML 의 URL 은 percent-encoding 되어 있다.** `mdast-util-to-hast` 가 `normalizeUri` 를 태워서
+    한글 파일명이 `%EC%8A…` 로 나온다. 매핑 조회를 원본 키로만 하면 ASCII 파일명에서만 통과하는 버그가 된다 —
+    이 저장소는 slug 에 한글을 남기므로(`slugify` 가 `\p{L}` 을 유지) 실사용의 대부분이 여기에 걸린다.
+  - **CDP 로 이미지 표시를 단언할 땐 `naturalWidth`** 를 볼 것. `src` 만 보면 "objectURL 이 붙었지만 못 그리는" 상태를
+    놓친다. 반대로 매핑 밖 이미지의 `naturalWidth === 0` 은 이 스토리가 왜 필요한지를 그대로 보여주는 단언이다.
+  - **언마운트 검증은 `<Link>` 클릭으로.** `/write` 에서 헤더의 `/portfolio/` 를 클릭하면 클라이언트 내비게이션으로
+    `PostEditor` 가 언마운트된다. `URL.revokeObjectURL` 을 감싸 호출을 세면 정리 여부가 그대로 보인다.
+    (헤더에 `/tags/` 링크는 없다 — 블로그 탭이 `/` 다. 링크 href 는 `out/write/index.html` 을 grep 해서 확인할 것.)
+  - 훅이 상태를 하나 더 들면 반환값만 늘리고 컴포넌트는 그대로 넘기게 두는 게 싸다 —
+    `post-editor.tsx` 는 여전히 objectURL 도 revoke 도 모른다.
 ---

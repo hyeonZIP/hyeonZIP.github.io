@@ -72,8 +72,8 @@
         "Verify in browser using dev-browser skill (업로드 직후 프리뷰에 이미지 표시)"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "`lib/editor-images.ts` 에 순수 규칙 `overrideImageSources(html, ImageSrcOverrides)` 추가 — 렌더된 HTML 의 `<img src>` 중 **매핑에 있는 것만** 바꾼다(태그 정규식 → 그 안의 `src=\"…\"` 만, 치환은 콜백이라 `$&` 가 패턴으로 해석되지 않음). **마크다운 렌더러가 URL 을 percent-encoding 하므로**(`/images/스크린샷….png` → `%EC%8A…`) 조회는 원본 키 + `decodeURI` 값 둘 다 본다. 매핑은 `components/use-editor-images.ts` 가 state(`previewSources`)로 들고, 만든 objectURL 은 ref 에 모아 **언마운트 때 전부 revoke**. `components/markdown-preview.tsx` 에 선택적 `srcOverrides` prop 추가(렌더 memo 와 치환 memo 를 분리해 업로드마다 마크다운을 다시 파싱하지 않음). `MarkdownContent` 는 손대지 않았다 — 발행 글 렌더는 이 규칙을 모른다. 검증: `/tmp/editor-images-us004.mjs` 순수 함수 11건 통과(빈 매핑 무변경, 매핑 밖 URL·`<a href>`·코드 스팬·빈 src 유지, 한글 percent-encoding, `$&` replacement, 깨진 인코딩 안전), `/tmp/us004-verify.mjs` headless Chrome + CDP 13/13 통과 — 드롭 → 자리표시자 → 치환 후 프리뷰 `<img src>` 가 `blob:` 이고 `naturalWidth > 0`, 매핑 밖 `/images/old.png` 는 그대로(로드 실패 = 배포 전 404 재현), 본문·발행 대상 문자열에는 `blob:` 이 새지 않음, 본문을 지웠다 다시 입력해도 매핑 유지, `/portfolio/` 로 클라이언트 내비게이션 시 `revokeObjectURL` 1건. `/write` First Load 202kB 유지."
     },
     {
       "id": "US-005",

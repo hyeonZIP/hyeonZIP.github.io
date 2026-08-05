@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   UNSUPPORTED_IMAGE_MESSAGE,
@@ -13,6 +13,7 @@ import {
   pastedImageName,
   replaceFirst,
   uploadingMarkdown,
+  type ImageSrcOverrides,
 } from '@/lib/editor-images';
 import { publishErrorMessage, putBase64File, readToken } from '@/lib/github';
 
@@ -33,6 +34,9 @@ export type ImageStatus = {
 
 const TOKEN_REQUIRED_MESSAGE =
   '이미지를 올리려면 GitHub 토큰(PAT)이 필요합니다. 위 발행 패널의 "GitHub 토큰" 칸에 입력하세요.';
+
+/** 아직 아무것도 안 올린 상태. 모듈 스코프에 둬서 렌더마다 새 Map 이 생기지 않게 한다. */
+const NO_PREVIEW_SOURCES: ImageSrcOverrides = new Map();
 
 type UseEditorImagesOptions = {
   /**
@@ -89,6 +93,23 @@ export function useEditorImages({ setContent }: UseEditorImagesOptions) {
   const [uploading, setUploading] = useState(false);
 
   /**
+   * 방금 올린 이미지의 `/images/…` → objectURL. 커밋 직후에는 Pages 배포 전이라
+   * 원본 경로가 404 라서 프리뷰에서만 이 매핑으로 갈아끼운다(발행되는 본문은 `/images/…` 그대로다).
+   */
+  const [previewSources, setPreviewSources] = useState<ImageSrcOverrides>(NO_PREVIEW_SOURCES);
+
+  // 만든 objectURL 은 언마운트 때 전부 해제한다(안 하면 페이지를 떠날 때까지 메모리에 남는다).
+  // state 가 아니라 ref 인 이유는 cleanup 이 최신 목록을 봐야 하기 때문이다(effect 는 마운트 때 한 번만 건다).
+  const objectUrls = useRef<string[]>([]);
+  useEffect(
+    () => () => {
+      for (const url of objectUrls.current) URL.revokeObjectURL(url);
+      objectUrls.current = [];
+    },
+    [],
+  );
+
+  /**
    * `files` 중 이미지만 `index` 위치에 순서대로 삽입하고 업로드한다.
    *
    * 업로드는 **순차적으로** 한다: 같은 브랜치에 동시에 커밋하면 충돌이 나고,
@@ -133,9 +154,14 @@ export function useEditorImages({ setContent }: UseEditorImagesOptions) {
             message: `add image: ${path}`,
             token,
           });
+          const url = imagePublicUrl(path);
           setContent((previous) =>
-            replaceFirst(previous, placeholder, imageMarkdown(file.name, imagePublicUrl(path))),
+            replaceFirst(previous, placeholder, imageMarkdown(file.name, url)),
           );
+          // 배포 전까지 프리뷰가 빈 이미지를 그리지 않도록 로컬 사본을 매핑해 둔다.
+          const objectUrl = URL.createObjectURL(file);
+          objectUrls.current.push(objectUrl);
+          setPreviewSources((previous) => new Map(previous).set(url, objectUrl));
           uploaded += 1;
         } catch (error) {
           failure = publishErrorMessage(error);
@@ -162,5 +188,5 @@ export function useEditorImages({ setContent }: UseEditorImagesOptions) {
     [setContent],
   );
 
-  return { status, uploading, uploadImages };
+  return { status, uploading, uploadImages, previewSources };
 }

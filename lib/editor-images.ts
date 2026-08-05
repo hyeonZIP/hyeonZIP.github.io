@@ -145,6 +145,47 @@ export function replaceFirst(source: string, target: string, replacement: string
 }
 
 /**
+ * 방금 올린 이미지의 사이트 URL(`/images/…`) → 그 파일의 objectURL.
+ * 커밋 직후에는 GitHub Pages 배포 전이라 `/images/…` 가 404 이므로 프리뷰에서만 갈아끼운다.
+ */
+export type ImageSrcOverrides = ReadonlyMap<string, string>;
+
+/** 렌더된 HTML 의 `<img …>` 태그. 속성 안에 `>` 가 없는 rehype-stringify 출력만 상대한다. */
+const IMAGE_TAG = /<img\b[^>]*>/gi;
+
+/** 그 태그 안의 `src="…"`. rehype-stringify 는 속성값을 항상 큰따옴표로 감싼다. */
+const SRC_ATTRIBUTE = /(\ssrc=")([^"]*)(")/i;
+
+/**
+ * 렌더된 마크다운 HTML 에서 **매핑에 있는 이미지 src 만** 바꾼다.
+ * 매핑에 없는 URL(기존 글의 이미지·외부 링크)은 손대지 않는다.
+ *
+ * 마크다운 렌더러가 URL 을 percent-encoding 하므로(`/images/스크린샷.png` →
+ * `/images/%EC%8A%A4…png`) 원문 키로 한 번, 디코딩한 값으로 한 번 찾는다.
+ *
+ * 치환은 콜백으로 한다 — objectURL·파일명에 `$&` 가 들어가면 문자열 replacement 는 패턴으로 해석된다.
+ */
+export function overrideImageSources(html: string, overrides: ImageSrcOverrides): string {
+  if (overrides.size === 0) return html;
+  return html.replace(IMAGE_TAG, (tag) =>
+    tag.replace(SRC_ATTRIBUTE, (attribute, before: string, src: string, after: string) => {
+      const decoded = decodeUri(src);
+      const replacement = overrides.get(src) ?? (decoded === null ? undefined : overrides.get(decoded));
+      return replacement ? `${before}${replacement}${after}` : attribute;
+    }),
+  );
+}
+
+/** 잘린 percent-encoding 이 섞인 src 에서 throw 하지 않도록 감싼다. */
+function decodeUri(value: string): string | null {
+  try {
+    return decodeURI(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 바이트 → base64. GitHub Contents API 는 base64 만 받는다.
  *
  * `btoa(문자열)` 로 바로 넘기면 바이너리가 깨지므로 반드시 바이트 배열을 거친다.
