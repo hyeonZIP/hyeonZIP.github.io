@@ -141,6 +141,23 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 - 본문은 UTF-8 → base64 로 인코딩한다. `btoa(content)` 는 한글에서 깨지므로 `TextEncoder` 를 거칠 것.
 - PAT 는 이 브라우저의 localStorage 에만 있다. 발급 절차와 주의사항은 README 에 있다.
 
+## 이미지 첨부 규칙 (lib/editor-images.ts)
+
+에디터에 붙인 이미지를 저장소에 올릴 때의 순수 규칙이 여기 모여 있다
+(`IMAGES_CONTENT_DIR` / `ALLOWED_IMAGE_TYPES` / `isAllowedImage` / `imageFilePath` / `imagePublicUrl` /
+`imageMarkdown` / `encodeBase64` / `fileToBase64`). `lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라
+단독 실행으로 확인할 수 있다.
+
+- **허용 목록의 단일 출처는 모듈 안의 MIME → 확장자 표**다. 새 형식을 지원하려면 표에만 추가한다.
+  판정은 `in` 이 아니라 자기 속성만 본다(`'toString'` 이 통과하면 안 된다).
+- **확장자는 원본 파일명이 아니라 MIME 표에서 가져온다** — 클립보드 이미지는 이름이 없을 수 있고,
+  `.jpeg`/`.JPG` 표기가 갈라지는 것도 막는다. slug 는 발행과 같은 `slugify` 를 쓴다(재구현 금지).
+- **바이너리 base64 는 반드시 바이트 배열을 거친다.** `lib/github.ts` 의 `toBase64` 는 `TextEncoder` 기반
+  (UTF-8 문자열 전용)이라 이미지에 쓰면 깨진다. 또 `putFile` 은 **평문을 받아 스스로 base64 로 바꾸므로**
+  이미 인코딩된 바이너리를 올리려면 `lib/github.ts` 쪽에 별도 경로를 열어야 한다.
+- 이미지는 리사이즈·압축 없이 원본 그대로 커밋한다. 커밋된 직후에는 Pages 배포 전이라 `/images/…` 가 404 다 —
+  에디터에서 방금 올린 이미지를 보여줘야 하면 로컬 objectURL 로 메울 것.
+
 ## 댓글 (Giscus)
 
 포스트 상세 하단의 `components/comments.tsx` 가 `<script src="giscus.app/client.js">` 를 DOM 에 직접 넣는다

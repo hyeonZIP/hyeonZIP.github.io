@@ -1,1 +1,1 @@
-./scripts/ralph/ralph.sh --tool claude 20
+./scripts/ralph/ralph.sh --tool claude 15
