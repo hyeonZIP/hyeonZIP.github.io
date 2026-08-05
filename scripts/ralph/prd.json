@@ -217,8 +217,8 @@
         "Verify in browser using dev-browser skill (dev 서버에서는 보이고, out/ 을 정적 서빙했을 때는 안 보이는지 양쪽 확인)"
       ],
       "priority": 11,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "`components/site-header.tsx` 에 모듈 스코프 상수 `SHOW_WRITE_LINK = process.env.NODE_ENV === 'development'` 를 두고 글쓰기 `<Link>` 를 그것으로 감쌌다. 번들러가 `process.env.NODE_ENV` 를 빌드 타임에 리터럴로 치환하므로 프로덕션 빌드에서 상수가 `false` 로 접히고 분기가 통째로 제거된다 — `out/**/*.html` 의 `href=\"/write/\"` 0건, `out/_next/static` 청크에도 0건, `.site-header__write` 클래스 자체가 HTML/JS 에서 사라진다(CSS 규칙만 남는데 dev 서버가 같은 globals.css 를 쓰므로 정상). `out/write/index.html` 은 그대로 남아 URL 직접 접근이 된다. **AC5(런타임 분기 금지)가 이 스토리의 핵심** — useState/useEffect 로 만들면 정적 HTML 에는 없다가 hydration 후 되살아나 배포본에 입구가 생긴다. `typeof window`/`location.hostname` 분기도 같은 이유로 안 된다(정적 산출물을 localhost 로 서빙하면 그대로 노출). **CDP 76건 통과**: dev 서버(3111)와 out/ 정적 서버(8931)를 동시에 띄워 양쪽 비교 — A) dev 에서 버튼 보임·라벨·href·클릭 시 /write/ 이동·활성 표시·에디터 렌더 12건, B) dev 좁은 화면 360/560/561/900px × 숨김 경계·한 줄 유지·가로 넘침 0 (US-003 회귀 가드) 16건, C) 정적 6경로(/·/portfolio/·/resume/·/tags/·/series/·/posts/hello-world/) × 버튼 부재·a[href^=\"/write\"] 0건·body HTML 에 문자열 0건·탭 3개·토글 유지 36건, D) 정적 /write/ 가 HTTP 200 + 에디터·draft 목록 렌더 4건, E) hydration 3초 대기 후에도 버튼 없음 + 클라이언트 내비게이션 후에도 없음 5건, F) light 테마 3건. **변이 6종 전부 검출**(M1 조건 제거 23건 / M2 조건 반전 → dev 에서 A2~A5 실패 후 크래시 / M3 useState+useEffect 런타임 분기 23건 = AC5 위반이 실제로 잡힌다 / M4 'production' 비교 / M5 ≤560px CSS 제거 4건 / M6 window.hostname 분기 23건). typecheck/lint/build 통과, First Load JS 전 페이지 동일(/ 107kB · /write 203kB). 남긴 것: `/write/` 페이지의 `metadata.title` 은 '글쓰기' 그대로다(라우트는 유지되므로 제목도 유지 — out/write/index.html 의 `글쓰기` 문자열은 이 title 이고 헤더 링크가 아니다)."
     }
   ]
 }

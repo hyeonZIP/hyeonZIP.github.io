@@ -70,6 +70,10 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
 - **CDP 로 이미지를 검증할 땐 `img.naturalWidth > 0`** 을 볼 것. src 문자열만 보면 `public/` 경로 오타를 놓친다.
 - **인접한 JSX 표현식 사이에는 React 가 `<!-- -->` 를 넣는다.** `{a}/{b}` 는 HTML 에 `2<!-- -->/<!-- -->2` 로 나온다 — out/ 을 grep 할 때 정규식이 이걸 감안해야 한다(눈에는 `2/2` 로 보인다).
 - **이 저장소에 `main` 브랜치는 없다.** 원격에도 없어서 `git checkout -b <새 브랜치> main` 은 실패한다. 새 PRD 브랜치는 **직전 ralph 브랜치의 HEAD 에서** 딴다(그 위에 앞선 PRD 의 결과물이 전부 있다).
+- **"배포본에서만 감춘다" 는 빌드 타임 상수(`process.env.NODE_ENV`)로만 만든다.** 번들러가 리터럴로 치환해 분기가 통째로 사라지므로 정적 HTML·클라이언트 청크 어디에도 남지 않고 hydration mismatch 도 없다. `useState`/`useEffect` 런타임 분기나 `typeof window`/`location.hostname` 분기는 **hydration 후 되살아나** 배포본에 그대로 노출된다(`components/site-header.tsx` 의 `SHOW_WRITE_LINK`).
+- **환경별 분기는 `npm run dev` 와 `out/` 정적 서버를 동시에 띄워 한 하네스에서 양쪽을 비교해야** 검증이 끝난다(한쪽만 보면 절반이다). 단 `next dev` 와 `next build` 가 `.next/` 를 공유하므로 변이 루프에서는 매번 dev 를 죽였다 다시 띄울 것.
+- **미커밋 구현이 있는 동안 `git checkout -- <file>` 로 변이를 되돌리면 구현까지 날아간다.** 복원은 `/tmp` 스냅샷에서 하고, 패치 스크립트에 `assert <찾을 문자열> in s` 를 넣어 **no-op 변이**(치환 문자열 불일치)를 즉시 드러낼 것 — 변이 결과가 여러 건 똑같이 나오면 그것부터 의심한다.
+- **`document.body.textContent` 는 `<script>` 안의 RSC 페이로드까지 긁는다.** Next 기본 notFound 문구(`404: This page could not be found.`)가 모든 페이지에 들어 있어 '404 판정'이 항상 참이 된다. 화면 글자만 볼 때는 `innerText`, 라우트 존재 여부는 `fetch(url).status` 로 따로 확인할 것.
 - **`@/` 별칭을 쓰는 lib 모듈도 node 로 단독 검증할 수 있다.** 하네스(`.mjs`)에서 `module.registerHooks` 로 `@/x` → `<루트>/x.ts` 를 매핑한 뒤 `await import()` 하면 된다. Node 26 은 타입 스트리핑이 기본이라 플래그도 필요 없다:
   ```js
   import { registerHooks } from 'node:module'; import { pathToFileURL } from 'node:url';
@@ -782,4 +786,38 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   - US-011(글쓰기 버튼 로컬 전용)만 남았다. `components/site-header.tsx` 의 `.site-header__write` 는
     이미 `≤560px` 에서 CSS 로 숨겨져 있다(US-003) — **US-011 은 그것과 별개로 `NODE_ENV` 빌드 타임
     분기라야 하고**(AC: `out/index.html` 에 `/write/` 문자열이 없을 것), CSS 숨김은 HTML 에 남으므로 답이 아니다.
+---
+
+## 2026-08-05 - US-011 (글쓰기 버튼 로컬 전용 노출)
+- `components/site-header.tsx` 에 모듈 스코프 상수
+  `SHOW_WRITE_LINK = process.env.NODE_ENV === 'development'` 를 추가하고 소유자용 '글쓰기' `<Link>` 를 감쌌다.
+  번들러가 `process.env.NODE_ENV` 를 빌드 타임에 리터럴로 치환 → 프로덕션 빌드에서 상수가 `false` 로 접히고
+  분기가 통째로 제거된다. `out/**/*.html` 의 `href="/write/"` 0건, `out/_next/static` 청크에도 0건,
+  `.site-header__write` 클래스 자체가 HTML/JS 에서 사라진다(CSS 규칙만 남지만 dev 서버가 같은 globals.css 를 써서 정상).
+  `out/write/index.html` 은 그대로 남아 URL 직접 접근 가능.
+- 파일: `components/site-header.tsx`, `CLAUDE.md`(헤더 절에 dev 전용 노출 규칙 추가)
+- 검증: typecheck/lint/build 통과, First Load JS 전 페이지 동일(/ 107kB · /write 203kB).
+  CDP 76건 통과 — dev 서버(3111)와 out/ 정적 서버(8931)를 **동시에 띄워 같은 하네스로 양쪽을 비교**했다:
+  A) dev 버튼 노출·라벨·href·클릭 이동·활성 표시 12건 / B) dev 360·560·561·900px 숨김 경계 + 한 줄 유지 16건
+  / C) 정적 6경로 × 버튼 부재·`a[href^="/write"]` 0건·body HTML 문자열 0건 36건 / D) 정적 `/write/` HTTP 200 + 렌더 4건
+  / E) hydration 3초 후 + 클라이언트 내비게이션 후에도 버튼 없음 5건 / F) light 3건.
+  변이 6종 전부 검출(조건 제거 / 조건 반전 / **useState+useEffect 런타임 분기** / 'production' 비교 /
+  ≤560px CSS 제거 / `window.location.hostname` 분기).
+
+- **Learnings for future iterations:**
+  - **"배포본에서 감춘다" 는 빌드 타임 상수로만 가능하다.** `useState`+`useEffect` 로 만들면 정적 HTML 에는 없다가
+    hydration 후 되살아나 배포된 사이트에 그대로 입구가 생긴다. `typeof window`/`location.hostname` 분기도 마찬가지로
+    안 된다 — 정적 산출물을 localhost 로 서빙하면 그대로 노출된다. 변이 M3/M6 이 둘 다 이걸 재현했다.
+  - **`process.env.NODE_ENV` 는 클라이언트 컴포넌트에서도 안전하다.** 번들러가 리터럴로 치환하므로 서버 프리렌더와
+    클라이언트가 같은 값을 보고, hydration mismatch 가 나지 않는다. 모듈 스코프 상수로 뽑아두면 의도가 드러난다.
+  - **검증은 `npm run dev` 와 `out/` 정적 서버를 동시에 띄워 한 하네스에서 비교한다.** 빌드 타임 분기는
+    "한쪽에서 보이고 반대쪽에서 안 보인다" 가 요구사항이라 한쪽만 봐서는 절반만 검증된다.
+    단 **`next dev` 와 `next build` 는 `.next/` 를 공유**하므로 변이 루프에서는 매번 dev 를 죽였다 다시 띄워야 한다.
+  - **미커밋 구현을 `git checkout -- <file>` 로 복원하면 구현이 통째로 날아간다.** 변이 테스트 1회차에서 이걸로
+    M2~M4 가 원본 파일을 패치하게 되어(치환 문자열 불일치 → no-op) 세 변이가 모두 같은 베이스라인을 돌았다.
+    **변이 복원은 `/tmp` 파일 스냅샷에서 하고, 패치 스크립트에 `assert <찾을 문자열> in s` 를 넣어
+    no-op 변이를 즉시 드러낼 것.** 변이 결과가 여러 건 똑같이 나오면 그것부터 의심한다.
+  - **`document.body.textContent` 는 `<script>` 안의 RSC 페이로드까지 긁는다.** Next 의 기본 notFound 문구
+    (`404: This page could not be found.`)가 모든 페이지 페이로드에 들어 있어 "404 인가?" 판정이 항상 참이 된다.
+    화면에 보이는 글자만 볼 때는 **`innerText`** 를 쓰고, 라우트 존재 여부는 `fetch(url).status` 로 따로 확인할 것.
 ---
