@@ -110,8 +110,8 @@
         "Verify in browser using dev-browser skill (세 뷰 표시 + 900px 이하 숨김 확인)"
       ],
       "priority": 6,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "`components/blog-layout.tsx` 신설 — `{ tags, series, children }` 을 받아 `.blog-layout > (.blog-layout__main + BlogSidebar)` 를 그리는 순수 표현 **서버 컴포넌트**. 세 페이지(`app/page.tsx`/`app/tags/page.tsx`/`app/series/page.tsx`)가 각자 `Promise.all` 로 `getAllTags()`/`getAllSeries()` 를 불러 props 로 넘긴다(별도 JSON 파일 없음). `<Suspense>` 는 `children` 안에 있으므로 사이드바는 자동으로 경계 **바깥**의 정적 영역에 남는다(`out/tags/index.html` 에서 `<aside>` 가 `<!--/$-->` 뒤에 있고 어떤 경계 안에도 없음을 단언). CSS `.blog-layout` 은 에디터(`.editor`)와 같은 음수 `margin-inline` 패턴이되 기준이 `--content-width` 가 아니라 **`100%`**(= `.site-main` 패딩 안쪽 폭)다 — 처음엔 `--content-width` 로 잡았더니 본문 칸이 720 → 768 로 넓어져 글 상세와 폭이 어긋났다(검증에서 잡아 수정). 폭 = `min(--wide-width, 100% + --space-6 + 220px, 100vw - 2*--space-6)`. 사이드바가 `null` 일 때는 `:not(:has(.blog-sidebar))` 로 1단 복귀, `≤900px` 에서는 `display: none` + 1단(에디터와 같은 경계). 검증: `out/` 3개 페이지 마크업 단언(레이아웃 1개·사이드바 1개·항목 8건이 `/tags/`·`/series/` 순서와 일치, Suspense 경계 바깥), `/tmp/us006-verify.mjs` headless Chrome + CDP **58/58** — 1400px 에서 세 뷰 모두 2단(본문 720 + gap 32 + 사이드바 220 = 972, 뷰포트 가운데 정렬 `margin-left: -126px`, 사이드바가 본문 오른쪽·상단 정렬), 900/768/375px 에서 사이드바 `display:none` + `margin-left: 0`, 901px 경계에서는 2단 유지 + 폭이 `100vw-64` 로 축소, 모든 폭에서 가로 스크롤 없음, `<aside>` 를 지우면 `:has` 폴백으로 1단 + 본문 720 유지, 사이드바 시리즈 링크 클릭 → `/series/?series=…` 이동 + 그 뷰에도 사이드바 + 선택 강조. 스크린샷 `/tmp/us006-blog-sidebar.png`(2단), `/tmp/us006-narrow.png`(800px 1단). typecheck/lint/build 통과, First Load JS 변화 없음(`/` 107kB, `/tags` 108kB, `/series` 109kB — 서버 컴포넌트라 클라이언트 JS 0)."
     },
     {
       "id": "US-007",

@@ -97,6 +97,15 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 그러면 `lib/posts.ts` 를 임포트할 수 없다는 제약까지 따라온다(타입·href 는 `lib/tags.ts`/`lib/series.ts` 에서만 가져온다).
 정렬은 `getAllTags()`/`getAllSeries()` 가 준 순서를 그대로 쓰고 **컴포넌트에서 다시 정렬하지 않는다** — 정렬 규칙의 출처를 하나로 유지한다.
 
+세 뷰에 사이드바를 붙이는 2단 배치는 `components/blog-layout.tsx`(+ `.blog-layout` CSS) 한 곳에만 있다.
+**새 블로그 뷰를 만들면 페이지에서 `getAllTags()`/`getAllSeries()` 를 불러 `<BlogLayout>` 으로 감싸기만 하면 된다**
+(별도 JSON 인덱스를 만들지 말 것 — props 가 빌드 타임에 계산된다).
+`/tags/`·`/series/` 는 `<Suspense>` 가 `children` 안에 들어가므로 사이드바가 자동으로 경계 **바깥**에 남는다.
+폭은 에디터(`.editor`)와 같은 음수 `margin-inline` 패턴인데 기준이 `--content-width` 가 아니라 **`100%`** 다 —
+`.site-main` 의 패딩 안쪽 폭을 그대로 본문 칸으로 쓰고 사이드바 폭만큼만 넓어져야 글 상세와 본문 폭이 어긋나지 않는다.
+사이드바가 `null` 일 때(태그·시리즈가 전부 빔)의 1단 복귀는 `:not(:has(.blog-sidebar))` 가 맡는다 —
+"둘 다 비면 안 그린다" 는 규칙이 컴포넌트에만 남게 하려는 것이다. 좁은 화면(≤900px) 숨김은 에디터와 같은 경계다.
+
 헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
 `.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
 

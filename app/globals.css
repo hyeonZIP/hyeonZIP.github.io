@@ -792,6 +792,56 @@ a.series-box__name:hover {
   color: var(--color-accent);
 }
 
+/* ── 블로그 2단 레이아웃 ──────────────────────────────────────
+   본문 우측에 사이드바를 붙이려면 부모(.site-main = --content-width)보다 넓어야 한다.
+   에디터(.editor)와 같은 방식이다: 폭을 직접 정하고 음수 margin-inline 으로 가운데 정렬을 유지한다.
+   기준을 --content-width 가 아니라 100%(= .site-main 의 패딩 안쪽 폭)로 잡아야
+   본문 칸이 글 상세(.site-main)와 같은 폭으로 남고 사이드바만큼만 넓어진다. */
+
+.blog-layout {
+  --blog-sidebar-width: 220px;
+  --blog-layout-width: min(
+    var(--wide-width),
+    calc(100% + var(--space-6) + var(--blog-sidebar-width)),
+    calc(100vw - 2 * var(--space-6))
+  );
+  width: var(--blog-layout-width);
+  margin-inline: calc((100% - var(--blog-layout-width)) / 2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.blog-layout__main {
+  flex: 1;
+  /* 코드블럭·긴 URL 이 본문 칸을 밀어내지 않게 (flex 기본 min-width: auto 무력화) */
+  min-width: 0;
+}
+
+.blog-layout > .blog-sidebar {
+  flex: 0 0 var(--blog-sidebar-width);
+}
+
+/* 태그·시리즈가 전부 비면 BlogSidebar 가 null 을 돌려준다 — 그때는 본문 폭 그대로 1단으로 둔다. */
+.blog-layout:not(:has(.blog-sidebar)) {
+  display: block;
+  width: auto;
+  margin-inline: 0;
+}
+
+/* 좁은 화면: 사이드바를 감추고 본문만 1단으로 (에디터와 같은 900px 경계) */
+@media (max-width: 900px) {
+  .blog-layout {
+    display: block;
+    width: auto;
+    margin-inline: 0;
+  }
+
+  .blog-layout > .blog-sidebar {
+    display: none;
+  }
+}
+
 /* ── 블로그 사이드바 ──────────────────────────────────────── */
 
 /* 내부 표현만 갖는다. 2단 배치와 좁은 화면 숨김은 페이지 레이아웃(.blog-layout)이 맡는다. */

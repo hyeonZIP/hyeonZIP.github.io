@@ -119,6 +119,15 @@ Started: Wed Aug  5 13:24:00 KST 2026
 - **정적 네비·목록처럼 '선택 강조만 없으면' 서버 컴포넌트로 남는 UI 는 그렇게 둔다.** `useSearchParams()` 를
   한 번 쓰면 클라이언트 컴포넌트가 되고 `lib/posts.ts`(node:fs) 임포트 금지 제약까지 딸려온다
   (`blog-views-nav.tsx` 의 `current` prop, `blog-sidebar.tsx` 의 강조 없음이 같은 선택이다).
+- **`.site-main` 을 벗어나는 폭 계산의 기준은 `--content-width` 가 아니라 `100%` 다.** `.site-main` 은
+  `max-width: --content-width` **에 좌우 `--space-5` 패딩**이라 실제 본문 폭은 768 이 아니라 720 이다.
+  `--content-width` 로 2단 폭을 잡으면 본문 칸이 48px 넓어져 글 상세와 어긋난다 — `calc(100% + …)` 를 쓰면
+  `width` 와 `margin-inline` 의 백분율이 같은 containing block 을 보므로 그대로 맞는다.
+- **컴포넌트가 조건부로 `null` 을 돌려주는 걸 레이아웃이 알아야 하면 `:has()` 로 받는다**
+  (`.blog-layout:not(:has(.blog-sidebar))` → 1단 복귀). 부모에서 같은 조건을 다시 판정하면 규칙이 두 곳으로 갈라진다.
+- **레이아웃 검증은 CDP `Emulation.setDeviceMetricsOverride` 로 폭을 바꿔가며 한다.** media query 경계는 양쪽
+  (900/901) 을 모두 볼 것. 폭마다 `documentElement.scrollWidth <= clientWidth` 를 같이 단언하면
+  음수 `margin-inline` 이 만드는 가로 스크롤 사고를 잡는다.
 
 ---
 
@@ -291,4 +300,45 @@ Started: Wed Aug  5 13:24:00 KST 2026
     900px 이하 숨김 media query, `/`·`/tags/`·`/series/` 세 페이지에서 `getAllTags()`/`getAllSeries()` 호출 후 props 전달.
     `/tags/`·`/series/` 는 `<Suspense>` 바깥의 정적 영역에 둬야 한다. `app/page.tsx` 를 이번에 임시 수정했다가
     원복했으므로 diff 에는 남아 있지 않다.
+---
+
+## 2026-08-05 - US-006 (블로그 3개 뷰에 사이드바 레이아웃 적용)
+- `/`, `/tags/`, `/series/` 세 뷰가 같은 2단 배치(본문 + 우측 태그·시리즈 사이드바)를 쓴다.
+- `components/blog-layout.tsx`(신규) — `{ tags, series, children }` 만 받아
+  `.blog-layout > (.blog-layout__main + <BlogSidebar>)` 를 그리는 **순수 표현 서버 컴포넌트**.
+  세 페이지가 마크업을 복사하지 않게 하려는 것이고, 훅이 없어야 US-005 의 "번들 0" 성질이 유지된다.
+- 세 페이지는 `Promise.all` 로 `getAllTags()`/`getAllSeries()` 를 마저 부르고 props 로 넘긴다
+  (`/tags/` 는 series 를, `/series/` 는 tags 를, `/` 는 둘 다 새로 부른다). 별도 JSON 인덱스 없음.
+  `<Suspense>` 가 `children` 안이라 사이드바는 경계 **바깥**의 정적 영역에 자동으로 남는다.
+- `app/globals.css` `.blog-layout` — 에디터(`.editor`)와 같은 음수 `margin-inline` 패턴.
+  폭 = `min(--wide-width, 100% + --space-6 + 220px, 100vw - 2*--space-6)`,
+  `:not(:has(.blog-sidebar))` 1단 폴백, `@media (max-width: 900px)` 에서 사이드바 숨김 + 1단.
+- 파일 변경: `components/blog-layout.tsx`(신규), `app/page.tsx`, `app/tags/page.tsx`, `app/series/page.tsx`,
+  `app/globals.css`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+- 검증:
+  - `out/` 3개 페이지 마크업 단언 — 레이아웃/사이드바 각 1개, 항목 8건(태그 6 + 시리즈 2)이
+    `/tags/`·`/series/` 와 같은 순서·개수·href, `<aside>` 가 `<!--/$-->` 뒤이며 어떤 Suspense 경계 안에도 없음.
+  - `/tmp/us006-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP **58/58 통과**:
+    1400px 세 뷰 모두 `display:flex` + 본문 720 + gap 32 + 사이드바 220 = 972, `margin-left: -126px` 로
+    뷰포트 정가운데, 사이드바가 본문 오른쪽·상단 정렬; 900/768/375px 에서 사이드바 `display:none` +
+    `margin-left: 0` + 1단; 901px 경계에서는 2단 유지 + 폭이 `100vw-64` 로 축소; 모든 폭에서 가로 스크롤 없음;
+    `<aside>` 를 지우면 `:has` 폴백으로 1단 + 본문 720 유지; 사이드바 시리즈 링크 클릭 → `/series/?series=…`
+    이동 + 그 뷰에도 사이드바 + 선택 강조. 스크린샷 `/tmp/us006-blog-sidebar.png`, `/tmp/us006-narrow.png`.
+- `npm run typecheck && npm run lint && npm run build` 통과.
+  First Load JS 변화 없음(`/` 107kB, `/tags` 108kB, `/series` 109kB) — 서버 컴포넌트라 클라이언트 JS 가 0.
+- **Learnings for future iterations:**
+  - **첫 구현은 폭 기준을 틀렸고 CDP 단언이 잡았다.** `--content-width`(768) 로 2단 폭을 잡으면 본문 칸이
+    768 이 되는데, `.site-main` 은 그 안에 `--space-5` 패딩이 있어 원래 본문 폭은 **720** 이다.
+    글 목록만 48px 넓어져 상세 페이지와 어긋난다 — `calc(100% + …)` 로 바꿔 해결했다.
+    "폭이 그럴듯해 보이는지" 가 아니라 **기존 화면과 같은 수치인지**를 단언할 것.
+  - **`:has()` 로 "자식이 null 인 경우" 를 레이아웃이 받을 수 있다.** 부모에서 `tags.length === 0 && …` 을
+    다시 판정하면 빈 상태 규칙이 두 곳으로 갈라진다. 브라우저에서 `<aside>` 를 지워 폴백을 그대로 검증했다.
+  - **음수 `margin-inline` 을 쓰면 폭마다 가로 스크롤을 확인할 것**(`scrollWidth <= clientWidth`).
+    `100vw` 는 스크롤바를 포함하므로 `calc(100vw - 2*--space-6)` 같은 여유가 없으면 실기기에서 넘친다.
+  - **media query 는 경계 양쪽을 본다**(900 = 숨김, 901 = 2단). `Emulation.setDeviceMetricsOverride` 로
+    폭만 바꿔 같은 단언을 재사용하면 된다.
+  - 헤더(`.site-header__inner`, 768)는 여전히 좁아서 2단 뷰에서는 본문 왼쪽 끝이 로고보다 왼쪽에 온다.
+    `/write`(에디터)가 이미 같은 모양이라 이 저장소에서는 일관된 동작이다 — 바꾸려면 헤더 폭도 같이 정해야 한다.
+  - **US-007~009 는 코드가 아니라 `.claude/skills/*/SKILL.md` 문서 스토리다.** 앱 소스가 바뀌지 않으므로
+    build 수치·브라우저 검증이 없고, 대신 "샘플 입력으로 초안을 만들어 규칙 준수를 확인" 이 수용 기준이다.
 ---

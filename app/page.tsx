@@ -1,12 +1,17 @@
+import { BlogLayout } from '@/components/blog-layout';
 import { BlogViewsNav } from '@/components/blog-views-nav';
 import { PostCard } from '@/components/post-card';
-import { getAllPostMeta } from '@/lib/posts';
+import { getAllPostMeta, getAllSeries, getAllTags } from '@/lib/posts';
 
 export default async function Home() {
-  const posts = await getAllPostMeta();
+  const [posts, tags, series] = await Promise.all([
+    getAllPostMeta(),
+    getAllTags(),
+    getAllSeries(),
+  ]);
 
   return (
-    <>
+    <BlogLayout tags={tags} series={series}>
       <h1 className="page-title">블로그</h1>
       <BlogViewsNav current="posts" />
       <p className="page-description">기록하고 정리한 글 {posts.length}개</p>
@@ -20,6 +25,6 @@ export default async function Home() {
           ))}
         </ul>
       )}
-    </>
+    </BlogLayout>
   );
 }
