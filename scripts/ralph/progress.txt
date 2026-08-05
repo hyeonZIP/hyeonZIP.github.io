@@ -81,6 +81,13 @@ Started: Wed Aug  5 13:24:00 KST 2026
 - **순수 함수에 "시각·랜덤" 이 들어가면 주입 가능한 기본 인자로 뺄 것**(`date = todayISO()`, `suffix = randomSuffix()`). 그래야 결과를 고정해 단언할 수 있고, 기본값 경로는 정규식·집합 크기로 따로 확인한다.
 - **바이너리를 base64 로 만들 땐 `lib/github.ts` 의 `toBase64`(TextEncoder 기반, UTF-8 문자열 전용)를 쓰면 안 된다.** 바이트 배열 → `String.fromCharCode` → `btoa` 경로를 쓰고, 통째로 spread 하면 큰 파일에서 스택이 넘치므로 0x8000 단위로 조각낸다. 검증은 `Buffer.from(bytes).toString('base64')` 와 대조하면 끝난다.
 - **MIME → 확장자 표를 허용 목록의 단일 출처로 삼고 확장자를 원본 파일명에서 뽑지 말 것.** 클립보드 이미지는 이름이 없을 수 있고 `.jpeg`/`.JPG` 표기도 갈라진다. 포함 판정은 `in` 이 아니라 `hasOwnProperty` — `in` 은 `'toString'`/`'constructor'` 를 통과시킨다.
+- **비동기 작업이 본문(제어 컴포넌트 값)을 고칠 때는 함수형 갱신만 받을 것**(`setContent((previous) => …)`). 시작 시점의 값을 캡처해 나중에 쓰면 그사이 사용자가 친 글자가 통째로 날아간다. 자리표시자 → 결과 치환처럼 **두 번 고치는 흐름**이면 특히.
+- **자리표시자는 삽입과 치환이 같은 함수를 보게 만든다**(`uploadingMarkdown`). 치환은 `String.replace` 가 아니라 `indexOf` + slice — replacement 의 `$&`/`$1` 이 패턴으로 해석된다(URL·파일명에 `$` 가 들어갈 수 있다). **없으면 원본 그대로 두는 것도 규칙**이다(사용자가 지운 자리표시자를 되살리면 안 된다).
+- **같은 저장소에 여러 파일을 올릴 땐 순차로.** GitHub Contents API 는 같은 브랜치 동시 커밋에서 충돌이 나고, 이름이 같은 파일이 여러 장이면 자리표시자 문자열도 같아져 '첫 항목 치환' 순서가 어긋난다.
+- **CDP 로 React UI 를 검증할 때 상태 반영을 기다릴 것.** `dragover` 같은 연속 이벤트는 React 가 동기 flush 하지 않아서, dispatch 직후 DOM 을 읽으면 이전 값이 나온다(80ms 면 충분). 클릭 같은 discrete 이벤트와 다르다.
+- **headless 기본 창은 600px 이라 페이지 아래쪽 요소가 뷰포트 밖에 있다.** 좌표 기반 API(`caretPositionFromPoint`/`elementFromPoint`)가 조용히 `null` 을 준다 — `--window-size=1400,1400` + `scrollIntoView()` 를 먼저 하고 좌표를 계산할 것.
+- **드롭 대상에서 `onDragOver` 의 `preventDefault()` 를 빼먹으면 `drop` 이벤트가 아예 오지 않는다**(브라우저가 파일을 연다). 파일이 아닌 드래그는 `dataTransfer.types.includes('Files')` 로 걸러 기본 동작에 맡긴다.
+- **React 훅으로 뺀 로직은 `components/` 에 둔다**(`use-editor-images.ts`). `lib/` 은 React 비의존이 규칙이라 훅을 넣으면 그 경계가 깨진다.
 
 ---
 
@@ -104,4 +111,38 @@ Started: Wed Aug  5 13:24:00 KST 2026
   - **US-002 에서 막힐 지점**: `putFile` 은 평문 문자열을 받아 내부 `toBase64`(TextEncoder)로 인코딩한다. 이미지를 올리려면 `lib/github.ts` 에 base64 를 그대로 받는 경로(예: `content` 대신 `contentBase64` 옵션)를 열어야 한다 — 컴포넌트에서 `fetch` 를 직접 부르지 말 것(오류 메시지 변환이 github.ts 에 있다).
   - `public/images/` 디렉토리는 아직 없다. GitHub Contents API 는 PUT 시 경로를 알아서 만들므로 미리 만들 필요 없음.
   - 이미지 alt 는 `escapeAlt` 가 `[`·`]`·개행을 처리한다. 업로드 중 플레이스홀더(`![업로드 중: …]()`) 문자열도 이 모듈에 두면 삽입/치환이 같은 출처를 보게 된다(US-002 에서 추가 예정).
+---
+
+## 2026-08-05 - US-002 (에디터 드래그앤드롭 이미지 삽입)
+- textarea 에 이미지를 끌어다 놓으면 드롭 위치에 자리표시자를 넣고 GitHub 에 커밋한 뒤 이미지 마크다운으로 치환한다.
+- `lib/github.ts`: `putBase64File`(이미 base64 인 내용을 그대로 PUT) 신설, `putFile` 은 그 위의 평문 래퍼로 축소.
+  이미지 전용 fetch 를 컴포넌트에 만들지 않아 오류 메시지 변환(`publishErrorMessage`)이 그대로 재사용된다.
+- `lib/editor-images.ts`: `uploadingMarkdown`(자리표시자) / `insertAt` / `replaceFirst` / `UNSUPPORTED_IMAGE_MESSAGE` 추가.
+- `components/use-editor-images.ts`(신규): `uploadImages(files, index)` + `caretIndexFromPoint` + 상태 훅.
+  US-003(붙여넣기)은 이 훅의 `uploadImages` 를 그대로 부르면 된다 — 업로드 로직을 다시 만들지 말 것.
+- `components/post-editor.tsx`: dragOver/dragLeave/drop 핸들러 + `data-dragging` + `.editor__notice` 렌더, 안내 문구에 드롭 안내 추가.
+- `app/globals.css`: `.editor__source[data-dragging='true']`(--color-accent / --color-accent-soft), `.editor__notice[data-tone]`.
+- 파일 변경: `lib/github.ts`, `lib/editor-images.ts`, `components/use-editor-images.ts`(신규), `components/post-editor.tsx`,
+  `app/globals.css`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+- 검증:
+  - `/tmp/editor-images-us002.mjs` — 순수 함수 단언(자리표시자 이스케이프, insertAt 경계, replaceFirst 의 `$&`/미발견,
+    동명 파일 3장 왕복). 전부 통과.
+  - `/tmp/us002-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome(`--window-size=1400,1400`) + CDP 로 실제 DragEvent 발사.
+    18/18 통과: 드래그 강조 `rgb(74,144,247)`, PAT 미설정 시 요청 0건 + 본문 무변경, `video/mp4` 거부,
+    자리표시자 즉시 삽입 → `![스크린샷 1](/images/2026-08-05-스크린샷-1-xxxxxx.png)` 치환, PUT 1건·`branch: main`·
+    base64 디코딩이 원본 바이트와 일치, 3장 드롭 시 one/two/three 순서 유지, 401 → 자리표시자 제거 +
+    '토큰이 유효하지 않습니다…', 텍스트 드롭은 `preventDefault` 안 함.
+  - 스크린샷(`/tmp/us002-editor.png`)으로 안내 문구·본문 삽입 확인. 프리뷰의 이미지는 깨져 보인다 — `/images/…` 가
+    아직 배포 전이라 정상이고 US-004(objectURL)의 대상이다.
+- `npm run typecheck && npm run lint && npm run build` 통과. `/write` First Load 200kB → 202kB.
+- **Learnings for future iterations:**
+  - 드롭 좌표 API 는 **뷰포트 밖이면 조용히 null** 이다. headless 기본 창(600px)에서는 에디터가 화면 밖이라
+    폴백(현재 커서)만 타게 된다 — 창을 키우고 `scrollIntoView()` 한 뒤 좌표를 계산해야 실제 경로가 검증된다.
+  - React 는 `dragover` 같은 연속 이벤트의 state 를 동기 flush 하지 않는다. dispatch 직후 `dataset` 을 읽으면
+    "강조가 안 된다" 로 오판한다(80ms 대기로 해결).
+  - 업로드 스텁은 `Runtime.evaluate` 로 `window.fetch` 를 덮어도 된다 — 마운트가 아니라 **사용자 조작 시점**에
+    나가는 요청이라 US-010 의 `addScriptToEvaluateOnNewDocument` 가 필요 없다. 응답에 지연(`setTimeout`)을 주면
+    자리표시자가 보이는 중간 상태를 단언할 수 있다.
+  - `putFile` 을 `putBase64File` 위의 래퍼로 바꾸는 리팩터링은 발행 경로를 건드리지 않는다(인코딩 지점만 이동).
+    바이너리 경로가 필요할 때 컴포넌트에서 `fetch` 를 직접 부르는 것보다 이 방향이 싸다.
 ---

@@ -141,25 +141,35 @@ export type PutFileOptions = {
   token: string;
 };
 
+export type PutBase64FileOptions = Omit<PutFileOptions, 'content'> & {
+  /** 이미 base64 로 인코딩된 내용. 바이너리는 이 경로로 올린다. */
+  contentBase64: string;
+};
+
 export type PutFileResult = {
   /** 저장소에서 파일을 볼 수 있는 주소. 없으면 커밋 주소. */
   url: string;
 };
 
-/** 파일을 커밋한다(생성/수정 공용). sha 를 주면 수정, 없으면 생성이다. */
-export async function putFile({
+/**
+ * base64 로 인코딩된 내용을 그대로 커밋한다(이미지 등 바이너리 전용).
+ *
+ * `putFile` 은 평문을 받아 `toBase64`(TextEncoder 기반)로 인코딩하므로 바이너리에 쓸 수 없다 —
+ * 바이트 → base64 는 `lib/editor-images.ts` 의 `encodeBase64` 가 맡고 여기는 전송만 한다.
+ */
+export async function putBase64File({
   path,
-  content,
+  contentBase64,
   message,
   sha,
   token,
-}: PutFileOptions): Promise<PutFileResult> {
+}: PutBase64FileOptions): Promise<PutFileResult> {
   const response = await fetch(contentsUrl(path), {
     method: 'PUT',
     headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
     body: JSON.stringify({
       message,
-      content: toBase64(content),
+      content: contentBase64,
       branch: GITHUB_BRANCH,
       ...(sha ? { sha } : {}),
     }),
@@ -180,4 +190,9 @@ export async function putFile({
           ? commitUrl
           : `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`,
   };
+}
+
+/** 파일을 커밋한다(생성/수정 공용). sha 를 주면 수정, 없으면 생성이다. */
+export async function putFile({ content, ...rest }: PutFileOptions): Promise<PutFileResult> {
+  return putBase64File({ ...rest, contentBase64: toBase64(content) });
 }

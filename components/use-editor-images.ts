@@ -1,0 +1,148 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+
+import {
+  UNSUPPORTED_IMAGE_MESSAGE,
+  fileToBase64,
+  imageFilePath,
+  imageMarkdown,
+  imagePublicUrl,
+  insertAt,
+  isAllowedImage,
+  replaceFirst,
+  uploadingMarkdown,
+} from '@/lib/editor-images';
+import { publishErrorMessage, putBase64File, readToken } from '@/lib/github';
+
+/**
+ * 에디터에 첨부한 이미지를 GitHub 에 올리고 본문에 삽입하는 흐름.
+ *
+ * 드롭(`components/post-editor.tsx`)과 붙여넣기가 **같은 `uploadImages` 를 부르도록** 훅으로 뺐다.
+ * 경로·마크다운 규칙은 `lib/editor-images.ts`, HTTP 와 오류 메시지는 `lib/github.ts` 가 맡는다 —
+ * 여기서 상태 코드를 해석하거나 파일명 규칙을 다시 만들지 말 것.
+ *
+ * React 에 의존하므로 `lib/` 이 아니라 `components/` 에 둔다.
+ */
+
+export type ImageStatus = {
+  tone: 'info' | 'success' | 'error';
+  message: string;
+};
+
+const TOKEN_REQUIRED_MESSAGE =
+  '이미지를 올리려면 GitHub 토큰(PAT)이 필요합니다. 위 발행 패널의 "GitHub 토큰" 칸에 입력하세요.';
+
+type UseEditorImagesOptions = {
+  /**
+   * 본문 갱신. 삽입·치환이 **최신 본문 위에서** 일어나야 해서
+   * 값이 아니라 함수형 갱신만 받는다(업로드 중에도 사용자는 계속 타이핑한다).
+   */
+  setContent: (update: (previous: string) => string) => void;
+};
+
+/**
+ * 드롭 좌표 → textarea 안 텍스트 인덱스.
+ * 표준 `caretPositionFromPoint` → WebKit 계열의 `caretRangeFromPoint` → 현재 커서 순으로 폴백한다.
+ */
+export function caretIndexFromPoint(
+  textarea: HTMLTextAreaElement,
+  x: number,
+  y: number,
+): number {
+  const document = textarea.ownerDocument;
+  const fallback = textarea.selectionStart ?? textarea.value.length;
+
+  let offset: number | null = null;
+  if (typeof document.caretPositionFromPoint === 'function') {
+    offset = document.caretPositionFromPoint(x, y)?.offset ?? null;
+  }
+  if (offset === null && typeof document.caretRangeFromPoint === 'function') {
+    offset = document.caretRangeFromPoint(x, y)?.startOffset ?? null;
+  }
+
+  // 좌표가 다른 요소를 짚었거나 값 밖의 인덱스가 나오면 현재 커서로 되돌린다.
+  if (offset === null || offset > textarea.value.length) return fallback;
+  return offset;
+}
+
+export function useEditorImages({ setContent }: UseEditorImagesOptions) {
+  const [status, setStatus] = useState<ImageStatus | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  /**
+   * `files` 중 이미지만 `index` 위치에 순서대로 삽입하고 업로드한다.
+   *
+   * 업로드는 **순차적으로** 한다: 같은 브랜치에 동시에 커밋하면 충돌이 나고,
+   * 이름이 같은 파일이 여러 장이면 자리표시자 문자열도 같아져 치환 순서가 어긋난다.
+   */
+  const uploadImages = useCallback(
+    async (files: readonly File[], index: number) => {
+      // 타입 가드로 걸러낸 MIME 을 그대로 들고 다녀야 imageFilePath 에 넘길 수 있다.
+      const images = files.flatMap((file) =>
+        isAllowedImage(file.type) ? [{ file, type: file.type }] : [],
+      );
+
+      if (images.length === 0) {
+        setStatus({ tone: 'error', message: UNSUPPORTED_IMAGE_MESSAGE });
+        return;
+      }
+
+      const token = readToken();
+      if (!token) {
+        // 토큰이 없으면 자리표시자도 넣지 않는다 — 치환할 업로드가 아예 없다.
+        setStatus({ tone: 'error', message: TOKEN_REQUIRED_MESSAGE });
+        return;
+      }
+
+      const skipped = files.length - images.length;
+      const placeholders = images.map(({ file }) => uploadingMarkdown(file.name));
+
+      setContent((previous) => insertAt(previous, index, placeholders.join('\n')));
+      setUploading(true);
+      setStatus({ tone: 'info', message: `이미지 ${images.length}장을 올리는 중입니다…` });
+
+      let uploaded = 0;
+      let failure: string | null = null;
+
+      for (const [order, { file, type }] of images.entries()) {
+        const placeholder = placeholders[order];
+        try {
+          const path = imageFilePath({ name: file.name, type });
+          await putBase64File({
+            path,
+            contentBase64: await fileToBase64(file),
+            message: `add image: ${path}`,
+            token,
+          });
+          setContent((previous) =>
+            replaceFirst(previous, placeholder, imageMarkdown(file.name, imagePublicUrl(path))),
+          );
+          uploaded += 1;
+        } catch (error) {
+          failure = publishErrorMessage(error);
+          setContent((previous) => replaceFirst(previous, placeholder, ''));
+        }
+      }
+
+      setUploading(false);
+      if (failure) {
+        setStatus({
+          tone: 'error',
+          message: uploaded > 0 ? `${failure} (${uploaded}장은 올렸습니다)` : failure,
+        });
+        return;
+      }
+      setStatus({
+        tone: skipped > 0 ? 'error' : 'success',
+        message:
+          skipped > 0
+            ? `이미지 ${uploaded}장을 올렸습니다. ${UNSUPPORTED_IMAGE_MESSAGE}`
+            : `이미지 ${uploaded}장을 올렸습니다.`,
+      });
+    },
+    [setContent],
+  );
+
+  return { status, uploading, uploadImages };
+}

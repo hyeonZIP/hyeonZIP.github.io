@@ -144,8 +144,9 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 ## 이미지 첨부 규칙 (lib/editor-images.ts)
 
 에디터에 붙인 이미지를 저장소에 올릴 때의 순수 규칙이 여기 모여 있다
-(`IMAGES_CONTENT_DIR` / `ALLOWED_IMAGE_TYPES` / `isAllowedImage` / `imageFilePath` / `imagePublicUrl` /
-`imageMarkdown` / `encodeBase64` / `fileToBase64`). `lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라
+(`IMAGES_CONTENT_DIR` / `ALLOWED_IMAGE_TYPES` / `UNSUPPORTED_IMAGE_MESSAGE` / `isAllowedImage` /
+`imageFilePath` / `imagePublicUrl` / `imageMarkdown` / `uploadingMarkdown` / `insertAt` / `replaceFirst` /
+`encodeBase64` / `fileToBase64`). `lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라
 단독 실행으로 확인할 수 있다.
 
 - **허용 목록의 단일 출처는 모듈 안의 MIME → 확장자 표**다. 새 형식을 지원하려면 표에만 추가한다.
@@ -153,10 +154,28 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 - **확장자는 원본 파일명이 아니라 MIME 표에서 가져온다** — 클립보드 이미지는 이름이 없을 수 있고,
   `.jpeg`/`.JPG` 표기가 갈라지는 것도 막는다. slug 는 발행과 같은 `slugify` 를 쓴다(재구현 금지).
 - **바이너리 base64 는 반드시 바이트 배열을 거친다.** `lib/github.ts` 의 `toBase64` 는 `TextEncoder` 기반
-  (UTF-8 문자열 전용)이라 이미지에 쓰면 깨진다. 또 `putFile` 은 **평문을 받아 스스로 base64 로 바꾸므로**
-  이미 인코딩된 바이너리를 올리려면 `lib/github.ts` 쪽에 별도 경로를 열어야 한다.
+  (UTF-8 문자열 전용)이라 이미지에 쓰면 깨진다. 그래서 전송은 `putFile` 이 아니라
+  **`putBase64File`**(이미 인코딩된 내용을 그대로 PUT) 을 쓴다 — `putFile` 은 그 위에 평문 래퍼로 얹혀 있다.
 - 이미지는 리사이즈·압축 없이 원본 그대로 커밋한다. 커밋된 직후에는 Pages 배포 전이라 `/images/…` 가 404 다 —
   에디터에서 방금 올린 이미지를 보여줘야 하면 로컬 objectURL 로 메울 것.
+
+### 첨부 UI (components/use-editor-images.ts)
+
+드롭·붙여넣기가 **같은 `uploadImages(files, index)`** 를 부르도록 훅으로 뺐다(React 의존이라 `lib/` 이 아니다).
+`components/post-editor.tsx` 는 이벤트와 좌표만 넘기고 업로드 흐름을 알지 못한다.
+
+- **자리표시자는 삽입·치환이 같은 함수(`uploadingMarkdown`)를 보게 한다.** 성공하면 `imageMarkdown` 으로,
+  실패하면 빈 문자열로 `replaceFirst` 한다. 없으면 원본을 그대로 두는 게 규칙이다 —
+  업로드 도중 사용자가 지운 자리표시자를 본문 끝에 되살리면 안 된다.
+- **본문 갱신은 값이 아니라 함수형 갱신만 받는다**(`setContent((previous) => …)`). 업로드 중에도 타이핑이 계속되므로
+  드롭 시점의 본문을 캡처해 쓰면 그사이 입력이 날아간다.
+- **업로드는 순차적으로** 한다. 같은 브랜치에 동시 커밋하면 충돌이 나고, 이름이 같은 파일이 여러 장이면
+  자리표시자 문자열도 같아져 '첫 번째 항목 치환' 순서가 어긋난다.
+- 토큰이 없으면 **자리표시자도 넣지 않는다**(치환할 업로드가 없다). 허용 외 형식도 삽입 없이 안내만.
+- 드롭 위치는 `caretIndexFromPoint`(표준 `caretPositionFromPoint` → WebKit `caretRangeFromPoint` → 현재 커서).
+  **좌표가 뷰포트 밖이면 두 API 가 `null` 을 주므로** 폴백이 필수다(headless 검증에서도 그대로 재현된다).
+- `onDragOver` 에서 `preventDefault()` 를 하지 않으면 브라우저가 파일을 열어버리고 `drop` 이벤트 자체가 오지 않는다.
+  파일이 아닌 드래그(`dataTransfer.types` 에 `'Files'` 없음)는 기본 동작에 맡길 것.
 
 ## 댓글 (Giscus)
 

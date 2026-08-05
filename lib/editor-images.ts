@@ -30,6 +30,9 @@ export type AllowedImageType = keyof typeof IMAGE_EXTENSIONS;
 /** 안내 문구에서 쓰라고 노출한다. UI 가 타입 목록을 다시 적지 않게. */
 export const ALLOWED_IMAGE_TYPES = Object.keys(IMAGE_EXTENSIONS) as AllowedImageType[];
 
+/** 허용 목록 밖(동영상 포함)을 첨부했을 때의 안내. 타입 목록의 출처가 갈라지지 않게 여기서 만든다. */
+export const UNSUPPORTED_IMAGE_MESSAGE = `이미지만 첨부할 수 있습니다 (${ALLOWED_IMAGE_TYPES.join(', ')}).`;
+
 /**
  * 드롭·붙여넣기된 파일의 MIME 타입이 지원 대상인지.
  * `in` 이 아니라 자기 속성만 보는 이유는 `'toString'` 같은 프로토타입 키가 통과하지 않게 하기 위해서다.
@@ -90,6 +93,36 @@ function escapeAlt(text: string): string {
 /** 본문에 삽입할 이미지 마크다운. alt 는 확장자를 뗀 원본 파일명이다. */
 export function imageMarkdown(name: string, url: string): string {
   return `![${escapeAlt(baseName(name))}](${url})`;
+}
+
+/**
+ * 업로드가 끝나기 전에 본문에 넣어두는 자리표시자.
+ * 성공하면 `imageMarkdown` 으로, 실패하면 빈 문자열로 치환한다 —
+ * **삽입과 치환이 같은 함수를 보게** 해서 문자열이 어긋나지 않게 한다.
+ *
+ * alt 에는 확장자를 남긴다(어느 파일이 올라가는 중인지 보이게).
+ */
+export function uploadingMarkdown(name: string): string {
+  return `![업로드 중: ${escapeAlt(name)}]()`;
+}
+
+/** `index` 위치에 끼워 넣는다. 범위를 벗어난 index 는 양 끝으로 자른다. */
+export function insertAt(source: string, index: number, insertion: string): string {
+  const at = Math.max(0, Math.min(index, source.length));
+  return source.slice(0, at) + insertion + source.slice(at);
+}
+
+/**
+ * 첫 번째 `target` 만 `replacement` 로 바꾼다. 없으면 원본 그대로 —
+ * 업로드 중에 사용자가 자리표시자를 지웠을 수 있고, 그때 본문 끝에 되살리면 안 된다.
+ *
+ * `String.prototype.replace` 를 쓰지 않는 이유는 replacement 의 `$&`·`$1` 이
+ * 치환 패턴으로 해석되기 때문이다(URL·파일명에 `$` 가 들어갈 수 있다).
+ */
+export function replaceFirst(source: string, target: string, replacement: string): string {
+  const at = source.indexOf(target);
+  if (at < 0) return source;
+  return source.slice(0, at) + replacement + source.slice(at + target.length);
 }
 
 /**

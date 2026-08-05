@@ -1608,6 +1608,31 @@ a.series-box__name:hover {
   border-color: var(--color-accent);
 }
 
+/* 이미지 드래그가 본문 위에 올라와 있는 동안의 강조. focus 규칙 뒤에 와야 덮인다. */
+.editor__source[data-dragging='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+/* 이미지 업로드 진행·결과 안내. 발행 상태(.publish__status)와 같은 톤 규칙을 쓴다. */
+.editor__notice {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.editor__notice[data-tone='info'] {
+  color: var(--color-text-muted);
+}
+
+.editor__notice[data-tone='success'] {
+  color: var(--color-success);
+}
+
+.editor__notice[data-tone='error'] {
+  color: var(--color-danger);
+}
+
 .editor__preview {
   overflow: auto;
   background: var(--color-bg-elevated);

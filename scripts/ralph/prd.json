@@ -38,8 +38,8 @@
         "Verify in browser using dev-browser skill (드롭 → 플레이스홀더 → 치환 흐름)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "`lib/github.ts` 에 `putBase64File`(이미 base64 인 내용을 그대로 PUT)을 열고 `putFile` 을 그 위의 평문 래퍼로 바꿨다. `lib/editor-images.ts` 에 순수 규칙 추가: `uploadingMarkdown`(자리표시자 — 삽입·치환 단일 출처) / `insertAt` / `replaceFirst`(첫 항목만, 없으면 원본 유지, `$&` 패턴 해석 회피) / `UNSUPPORTED_IMAGE_MESSAGE`. 업로드 흐름은 `components/use-editor-images.ts` 훅(`uploadImages(files, index)` + `caretIndexFromPoint`) 이고 US-003 이 그대로 재사용한다. 본문은 함수형 갱신만(`setContent`), 업로드는 순차(동시 커밋 충돌·동명 파일 치환 순서). CSS 는 `.editor__source[data-dragging]` + `.editor__notice[data-tone]`. 검증: /tmp 하네스로 순수 함수 단언(자리표시자 왕복·동명 파일 3장·경계 index) 통과, headless Chrome + CDP 로 실제 drop 이벤트 18/18 통과 — 드래그 강조(rgb(74,144,247) = --color-accent), PAT 미설정 시 요청 0건, video/mp4 거부, 자리표시자 → `![스크린샷 1](/images/2026-08-05-스크린샷-1-xxxxxx.png)` 치환, PUT 1건·main 브랜치·base64 가 원본 바이트와 일치, 3장 순서 유지, 401 시 자리표시자 제거 + '토큰이 유효하지 않습니다', 텍스트 드롭은 preventDefault 안 함. **US-004 주의**: 프리뷰의 `/images/…` 는 배포 전이라 깨진 이미지로 보인다(스크린샷으로 확인) — objectURL 로 메울 대상이다."
     },
     {
       "id": "US-003",
