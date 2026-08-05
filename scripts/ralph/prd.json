@@ -129,8 +129,8 @@
         "Typecheck passes"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "`.claude/skills/retro/SKILL.md` 신설(frontmatter `name: retro` + description). 절 구성: 출력 계약(본문 마크다운만·frontmatter/H1 없음·`##` 부터·저장/발행 없음) → 편집 수위 표(daily < retro < troubleshoot) → 규칙 5개(시간순 유지·1인칭 톤 보존·창작 금지·마무리 절 제안·순수 마크다운) → 작업 순서 → 출력 예시 → 출력 전 체크리스트. **렌더러 동작을 실측해 반영**: `remarkRehype` 가 `allowDangerousHtml` 없이 돌아 raw HTML 은 이스케이프가 아니라 **통째로 버려진다**(`<div>보임?</div>` → `''`, `<br>` → 두 줄이 붙음) — 반대로 HTML 주석은 렌더 결과에서 사라지므로 `<!-- TODO: … -->` 가 독자에게 안 보이면서 원문에 남는 게 확인됐다(CLAUDE.md 의 '이스케이프된다' 서술을 이 실측대로 정정). 검증: 샘플 러프 메모(`/tmp/us007-input.md`, 반말·구어체·감정 표현·빈 맥락 포함)로 스킬 지시대로 초안을 만들고 `/tmp/us007-verify.mjs` 로 **49/49 통과** — SKILL.md 가 요구 규칙 15종을 명시, 초안에 frontmatter·H1 없음 + `##` 시작, HTML 주석 외 raw HTML 0건, `renderMarkdown()` 결과에 TODO·`&lt;` 없음 + `<h1>` 없음, 앵커 10개(6월→Notion→static export→이틀→localStorage→다크모드→인라인 스크립트→5개→배운→이미지 첨부)의 본문 순서가 입력과 동일, 소제목이 전부 입력에 있는 사용자 표현, 격식체(습니다/입니다) 유입 0건 + 어미(`했음`/`더라`/`정함`/`넘어감`)와 감정 표현(`하 진짜`/`찜찜`/`뿌듯했다`/`별로인 듯`) 보존, 영문·숫자 토큰과 한글 어간이 전부 입력에 존재(창작 0건), 문장 수 증식 없음. 첫 실행의 실패 2건은 (a) 소제목을 사건으로 센 순서 검사 → 본문 기준 + 소제목 출처 검사로 분리, (b) 소제목에 내가 넣은 연결어 `라는` → 입력 표현(`API 라우트를 못 쓴다는 걸 그때 알았다`)으로 교체해 해소. 코드 변경 없음 — typecheck/lint/build 통과, First Load JS 전부 동일(`/` 107kB, `/write` 202kB)."
     },
     {
       "id": "US-008",
