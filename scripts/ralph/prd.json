@@ -39,8 +39,8 @@
         "Verify in browser using dev-browser skill (라이트/다크 테마 양쪽, 좁은 화면 ≤560px 포함)"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "app/resume/page.tsx + components/resume-section.tsx + globals.css '이력서' 블록. 페이지가 하는 일은 빈 섹션 필터 하나(정렬·라벨은 로더 것을 그대로). resume-section 은 import type 으로만 lib/resume 를 봐서 /resume First Load 가 공용 103kB 그대로. 실제 빌드 3회로 검증: (1) 전체 → 7섹션 SECTION_ORDER 순서 + 샘플 텍스트 8종 out/resume/index.html 에 존재 (2) awards·activities 비움 → 그 두 제목만 사라지고 나머지 순서 유지, empty-state 없음 (3) content/resume.md 삭제 → 섹션 0 + empty-state. headless Chrome/CDP 로 dark·light × 1200/560/360px 검증: 토큰 색 적용(#1e1e2e/#fff), 데스크톱 2열(148px+548px, 기간·본문 같은 행), ≤560px 1열(grid-column auto 복귀), 가로 넘침 0. metadata.title 은 PRD 문구 그대로 'Resume' — 다른 페이지의 '… | hyeonZIP' 접미사 관례와는 다르다(US-010 표기 정리에서 필요하면 통일). 헤더 Resume 탭은 US-003 담당이라 아직 링크 없음."
     },
     {
       "id": "US-003",

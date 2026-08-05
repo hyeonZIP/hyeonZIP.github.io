@@ -198,3 +198,43 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   - US-002 는 `resumeSections()` 를 `SECTION_ORDER` 그대로 map 하고 `entries.length === 0` 인 섹션만
     건너뛰면 된다(정렬·라벨을 페이지에서 다시 만들지 말 것). 전 섹션이 비면 `.empty-state`.
 ---
+
+## 2026-08-05 - US-002
+- `/resume/` 신설. `getResume()` → `resumeSections()` 결과를 빌드 타임에 그리는 서버 컴포넌트 한 장 + 표현 컴포넌트 한 개.
+- 파일 변경:
+  - `app/resume/page.tsx` (신규) — h1 'Resume' + `.page-description`, 빈 섹션 필터, 전 섹션이 비면 `.empty-state`
+  - `components/resume-section.tsx` (신규) — `{기간 | 제목 · 부제 | 설명}` 3단을 모든 섹션이 공유
+  - `app/globals.css` — `/* ── 이력서 (/resume) ── */` 블록 추가 (기존 규칙 수정 없음)
+  - `CLAUDE.md` — '이력서' 절에 화면 쪽 3가지(import type / `·` 는 CSS / grid-column 2 ↔ auto) 추가
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. `/resume` 120 B / First Load 103 kB (공용 번들 그대로, 클라이언트 JS 증가 0)
+  - **실제 빌드 3회**로 데이터 분기를 확인 — (1) 원본: 7섹션이 `SECTION_ORDER` 순서로, 샘플 텍스트 8종이 `out/resume/index.html` 에 존재
+    (2) `awards`·`activities` 항목만 비움: 그 두 제목만 사라지고 나머지 5개 순서 유지, `empty-state` 0건
+    (3) `content/resume.md` 삭제: 섹션 제목 0 + `empty-state` 렌더. 검증 후 파일 복원(`git status` 깨끗)
+  - **headless Chrome + CDP** 로 dark/light × 1200/560/360px 검증 (스크린샷 `/tmp/resume-*.png`):
+    토큰 색 적용(dark `rgb(30,30,46)` / light `rgb(255,255,255)`), 데스크톱 2열 `148px 548px` + 기간·본문 같은 행(top 동일),
+    ≤560px 1열 + `grid-column: auto` 복귀, 세 폭 모두 `scrollWidth === clientWidth`(가로 넘침 없음)
+- **Learnings for future iterations:**
+  - **CDP `Runtime.evaluate` 로 `localStorage` 를 만지려면 먼저 그 오리진으로 navigate 해야 한다.** 새 탭은 `about:blank`
+    상태라 `SecurityError: Access is denied for this document` 가 난다. 테마 전환 검증(`hyeonzip-theme` 심고 reload)의 첫 단계는
+    항상 `Page.navigate` 다 — 이 순서를 놓치면 "테마 토글이 안 먹나?" 로 오판한다.
+  - **`--user-data-dir` 이 같은 Chrome 을 두 번 띄우면 두 번째가 SingletonLock 으로 죽는다.** 첫 실행이 느려서
+    `curl localhost:9333/json` 이 실패한 것을 "안 떴다" 로 보고 재실행하면 이 함정에 빠진다. 재실행 대신
+    `for i in $(seq 1 20); do sleep 1; curl -s localhost:9333/json/version >/dev/null && break; done` 로 **기다릴 것**.
+  - **`grep -c` 는 일치 횟수가 아니라 일치한 '줄 수' 다.** Next 의 export HTML 은 통째로 한 줄이라 7개가 있어도 `1` 이 나온다.
+    `out/` 에서 개수를 셀 때는 `grep -o … | wc -l` 을 쓸 것.
+  - **데이터 분기(빈 섹션·파일 없음)는 fixture 를 바꿔 실제로 빌드해 보는 게 가장 싸고 확실하다.** 원본을 `/tmp` 에 복사 →
+    변형 → `npm run build` → `out/` grep → 복원 순서. 빌드가 20초라 3회를 돌려도 부담이 없고, 로더 하네스만으로는
+    "화면이 빈 섹션을 안 그리는가" 를 증명할 수 없다.
+  - **2열 그리드에서 왼쪽 칸이 선택적(null 가능)이면 오른쪽에 `grid-column` 을 명시**해야 줄이 안 밀린다.
+    그리고 1단으로 펴는 media query 에서 `grid-column: auto` 로 되돌리는 것을 같이 해야 한다(안 하면 암묵 열이 생긴다).
+    이 저장소의 `≤560px`(모바일)·`≤900px`(에디터·사이드바) 두 경계 중 본문 그리드는 **560px** 쪽이다.
+  - **장식 문자(`·`, 화살표 등)는 JSX 텍스트가 아니라 CSS `::before/::after` 로 넣는다.** 본문 텍스트에 섞이지 않고,
+    인접 JSX 표현식 사이에 React 가 넣는 `<!-- -->` 때문에 `out/` grep 이 어긋나는 문제도 같이 피한다.
+  - **서버 전용 lib 를 표현 컴포넌트가 볼 때는 `import type` 으로 제한할 것.** 타입만 쓰면 컴파일에서 지워져
+    `node:fs` 모듈이 런타임 의존으로 딸려오지 않는다(`/resume` First Load 가 공용 103kB 그대로인 근거).
+  - `metadata.title` 은 PRD 문구대로 `'Resume'` 로 뒀다. 다른 페이지는 `'포트폴리오 | hyeonZIP'` 처럼 접미사를 붙이는데
+    layout 에 `title.template` 이 없어 자동으로 붙지 않는다 — **US-010(표기 통일) 에서 접미사 관례를 정할지 판단할 것.**
+  - 헤더에 Resume 탭이 아직 없어 `/resume/` 는 URL 직접 입력으로만 닿는다(US-003 담당). 링크가 404 나지 않을 페이지를
+    먼저 만든 상태다.
+---
