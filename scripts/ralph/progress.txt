@@ -241,6 +241,21 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
 - **제목 줄에 동작 버튼을 붙이는 재사용 클래스는 `.page-header`** 다(`제목 | 버튼` flex 한 줄).
   `.page-title` 의 아래 여백은 **컨테이너 스코프에서만** 지운다(`.portfolio-header .page-title` 과 같은 규칙) —
   공용 클래스를 고치면 다른 페이지 여백이 같이 무너진다.
+- **`flex: 0 0 <폭>` 은 자식의 자동 최소 크기(min-width: auto)에 진다.** 안쪽에 `white-space: nowrap` 텍스트가
+  있으면 지정 폭이 조용히 무시된다(220px → 358px). 자르는 요소(`overflow: hidden`)와 폭을 고정하는 요소가
+  다르면 **바깥쪽에 `min-width: 0`** 이 따로 필요하다. 고정 폭 검증은 **콘텐츠를 최악(긴 제목)으로 채워놓고** 재라 —
+  짧은 콘텐츠에서는 `rect.width === 지정폭` 이 항상 참이라 단언이 무의미하다.
+- **미검출 변이는 세 종류로 갈린다**: ① 타입 전용 규칙(런타임 산출물 동일 — typecheck 로 확인),
+  ② 죽은 선언(지우는 게 맞다), ③ **관측 불가능한 방어 코드**(effect 선언 순서처럼 실패 시나리오가 물리적으로
+  일어날 수 없는 경우 — 남기고 이유를 주석에 적는다). 가르는 질문은 **"없을 때 깨지는 시나리오를 쓸 수 있는가"** 다.
+- **CDP 하네스는 `report()` 뒤에 `ws.close()` 를 넣을 것.** WebSocket 이 열려 있으면 node 가 끝나지 않고,
+  `node check.mjs | tail -30` 처럼 파이프를 걸면 **출력이 통째로 안 보여** "멈췄다/구현이 틀렸다" 로 오판한다.
+- **`100vw` 는 스크롤바를 포함하고 `documentElement.clientWidth` 는 뺀다.** `min(…, 100vw - X)` 로 만든 폭을
+  단언할 때는 `window.innerWidth` 를 쓸 것(안 그러면 스크롤바 폭만큼 어긋난다).
+- **클릭 시점에 나가는 요청은 `Runtime.evaluate` 로 `window.fetch` 만 갈아끼워도 된다**
+  (마운트 시점 요청일 때만 `Page.addScriptToEvaluateOnNewDocument` 가 필요하다). 응답을 `new Promise` 로
+  붙잡아 두면 '업로드 중 타이핑' 같은 **중간 상태**까지 재현된다. `window.confirm` 도 덮어써서 호출 횟수·문구를
+  단언할 것 — headless 는 자동 dismiss(=false) 라 덮지 않으면 '취소' 경로만 본 셈이 된다.
 
 ---
 
@@ -615,4 +630,67 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
     `writeActiveId(다음 id)`** 하는 순서는 호출부가 지켜야 한다. 활성 항목을 지웠을 때 다음 항목으로 옮기는 것도
     호출부 몫이다(컴포넌트는 삭제 사실만 알린다). `.editor-layout` 은 `.blog-layout` 의 음수 margin 패턴을
     그대로 쓰고 사이드바 폭도 220px 로 맞추면 이 컴포넌트의 검증 폭과 일치한다.
+---
+
+## 2026-08-05 - US-009
+- `/write` 를 **좌: draft 목록 / 우: 에디터** 2단으로 배선했다. 저장·정렬·삭제 규칙은 `lib/editor-draft.ts`(US-007) 그대로,
+  목록 표시는 `components/draft-list.tsx`(US-008) 그대로 — 이번 스토리는 **순서와 배치**만 맡았다.
+- 파일 변경:
+  - `components/post-editor.tsx` — 목록 state + 복원/저장/전환/삭제/발행/비우기 흐름, `.editor-layout` 래퍼
+  - `components/publish-panel.tsx` — `onPublished` prop 추가(커밋 성공 뒤 1회 호출)
+  - `lib/editor-draft.ts` — 소비자가 사라진 `readDraft`/`writeDraft`/`clearDraft` 삭제
+    (옛 키는 이제 `migrateSingleDraft()` 안에서만 다룬다)
+  - `app/globals.css` — `.editor-layout` 블록 신설, `.editor` 는 flex 항목으로, 인쇄 블록의 음수 margin 해제 대상 교체
+  - `CLAUDE.md` — 에디터 절에 2단 레이아웃·저장/전환 순서·`min-width: 0` 정정
+- 설계 결정:
+  - **폭 계산식을 목록 도입 전 `.editor` 와 같게 두고** 컨테이너만 `.editor-layout` 으로 올렸다
+    (`min(--wide-width, 100vw - 2*--space-6)`). 바깥 폭이 그대로라 페이지가 흔들리지 않고 에디터 칸만 좁아진다.
+    `.blog-layout` 과 달리 **≤900px 에서 폭 해제를 하지 않는다** — 에디터는 좁은 화면에서도 본문보다 넓게 쓴다.
+  - **'아직 고치지 않은 draft 는 저장하지 않는다' 를 필드 비교가 아니라 객체 참조(`savedRef`)로 판정**했다.
+    편집이 전부 스프레드로 새 객체를 만들기 때문에 참조 동일 = 손댄 적 없음이 정확히 성립하고,
+    `PostDraft` 에 필드가 늘어도 손볼 곳이 없다(필드 비교 함수를 두면 그게 곧 유지보수 부채다).
+    이게 없으면 목록을 클릭하기만 해도 `updatedAt` 이 튀어 방금 연 항목이 맨 위로 점프한다.
+  - 디바운스 저장의 목록 갱신은 **함수형**(`setDrafts((previous) => …)`)이다 — 400ms 대기 중에 다른 항목이
+    지워질 수 있다. 반대로 이벤트 핸들러(전환·삭제)는 현재 렌더의 `drafts` 를 그대로 쓴다.
+  - `PublishPanel` 은 **성공 사실만** 알리고(`onPublished`) 목록을 어떻게 정리할지는 에디터가 정한다.
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. `/write` 99.5kB→101kB / First Load 202→203kB,
+    다른 페이지 수치 변화 없음
+  - **CDP 141건 전부 통과**(기본 69 / 심화 58 / 표현·인쇄 14): 2단 배치·폭 공식·`/` 에는 목록 없음·정적 HTML·
+    디바운스 저장 + `updatedAt` 갱신·새로고침 복원·복원만으로는 저장 안 됨·'새 글'·정렬(최근순)·
+    전환 시 내용 안 섞임·**디바운스 전에 전환해도 유실 없음**·활성 삭제 → 다음 항목·비활성 삭제·전부 삭제 → 빈 draft·
+    900/901 경계·옛 단일 키 마이그레이션(+재이관 없음)·'이 글 비우기'(확인/취소)·발행 성공 후 목록 정리·
+    발행 실패 시 유지·활성 id 폴백·깨진 저장본·업로드 중 타이핑 유지·테마 토큰·인쇄 margin 해제.
+    스크린샷 `/tmp/us009/write-{wide,narrow}.png`
+  - **변이 10종 중 9종 검출**(저장가드 제거 1 / 전환 전 미저장 2 / 삭제 후 미전환 4 / 비우기가 전체 삭제 2 /
+    발행 후 미정리 5 / 활성 id 무시 5 / 목록 min-width 제거 1 / 좁은 화면 숨김 제거 7 / 인쇄 대상 옛 클래스 2)
+- **Learnings for future iterations:**
+  - **`flex: 0 0 <폭>` 은 자동 최소 크기에 진다.** `.draft-list` 는 `overflow` 가 visible 이라
+    안쪽의 `white-space: nowrap` 제목이 min-content 를 밀어올려 220px 지정이 **358px 로 벌어졌다**.
+    US-008 이 "안쪽 버튼은 `overflow: hidden` 이라 `min-width: 0` 이 필요 없다" 를 확인한 것과 **짝이 되는 반대 사례**다 —
+    자르는 요소와 폭을 고정하는 요소가 다르면 둘 다 봐야 한다.
+  - **고정 폭 검증은 콘텐츠를 최악으로 채워놓고 재라.** 짧은 제목만 넣은 첫 측정은 220px 로 통과했고,
+    긴 제목을 넣은 표현 검증에서야 드러났다. `getBoundingClientRect().width === 지정폭` 은
+    **콘텐츠가 짧으면 항상 참**이라 단언으로서 가치가 없다.
+  - **미검출 변이의 세 번째 종류: '관측 불가능한 방어 코드'.** US-007 은 타입 전용 규칙(런타임 산출물 동일),
+    US-008 은 죽은 선언이었는데, 이번 M7(목록 mirror effect 의 `restored` 가드)은 **effect 선언 순서 덕분에
+    실패가 물리적으로 일어날 수 없는** 경우다(복원 effect 가 먼저라 읽기가 항상 쓰기보다 앞선다).
+    지우면 코드가 '선언 순서' 라는 암묵 불변식에 의존하게 되므로 **남기고 주석에 이유를 적었다** —
+    미검출이라고 무조건 지우면 안 된다. 셋을 가르는 질문은 "이 선언이 없을 때 깨지는 시나리오를 쓸 수 있는가" 다.
+  - **파이프 끝의 `tail` 이 하네스 출력을 통째로 삼킨다.** `node check.mjs | tail -30` 은 파이프가 닫힐 때까지
+    아무것도 안 보여주는데, CDP WebSocket 을 안 닫으면 프로세스가 끝나지 않아 **"멈춘 것처럼" 보인다**.
+    하네스는 `report()` 뒤에 `ws.close()` 를 반드시 넣을 것(첫 실행 2분을 이걸로 날렸다).
+  - **`100vw` 는 스크롤바를 포함하고 `documentElement.clientWidth` 는 뺀다.** `min(…, 100vw - X)` 로 계산한
+    폭을 단언할 때 `clientWidth` 를 쓰면 스크롤바 폭(15px)만큼 어긋난다 — `window.innerWidth` 를 쓸 것.
+  - **네트워크가 필요한 성공 경로는 `window.fetch` 를 evaluate 로 갈아끼워 검증한다.** 마운트 시점 요청이
+    아니라 **클릭 시점** 요청이면 `Page.addScriptToEvaluateOnNewDocument` 까지 갈 필요가 없다.
+    404(=새 파일) → 201(PUT) 두 응답만 흉내 내면 발행 성공 경로가 그대로 돌고, `new Promise` 로 응답을 붙잡아
+    두면 '업로드 중 타이핑' 같은 **중간 상태**도 재현된다.
+  - **`window.confirm` 은 evaluate 로 덮어써서 호출 횟수·문구까지 단언한다.** headless 는 대화상자를 자동
+    dismiss(=false) 하므로 덮지 않으면 '취소' 경로만 테스트한 꼴이 된다.
+  - **US-010/011 이 받아갈 것**: 에디터의 라벨·placeholder 영문화(US-010)는 `post-editor.tsx` 의
+    `aria-label`/`placeholder` 와 `tag-input.tsx` 다. **`.editor__status`·'이 글 비우기' 문구는 이번에 손댔으니
+    영문화 대상인지 먼저 판단할 것**(AC 는 시리즈·태그 라벨만 지목한다).
+    글쓰기 버튼 숨김(US-011)은 `≤560px` 에서 이미 CSS 로 숨기고 있으므로(US-003) **`NODE_ENV` 분기와 겹치지 않게**
+    할 것 — 렌더 자체를 막으면 CSS 규칙은 그대로 둬도 무해하다.
 ---
