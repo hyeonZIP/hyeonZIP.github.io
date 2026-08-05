@@ -127,8 +127,20 @@ Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므�
 **자동완성 후보를 위해 JSON 파일을 따로 만들지 말 것** — static export 에서 props 는 빌드 타임에 계산돼
 페이지 payload 에 JSON 으로 박히므로 결과가 같고, 파일을 두면 `lib/posts.ts` 와 동기화가 어긋난다.
 
-- **임시저장 키·스키마는 `lib/editor-draft.ts` 단일 출처**(`DRAFT_STORAGE_KEY`/`PostDraft`/`readDraft`/`writeDraft`/`clearDraft`).
-  `PostDraft` 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
+- **임시저장 키·스키마·정렬은 `lib/editor-draft.ts` 단일 출처**다. 저장본은 **목록**이고
+  (`DRAFTS_STORAGE_KEY = 'hyeonzip-drafts'`) 편집 중인 항목의 id 는 따로 둔다(`ACTIVE_DRAFT_STORAGE_KEY`).
+  `readDrafts`/`writeDrafts`/`upsertDraft`/`removeDraft`/`readActiveId`/`writeActiveId`/`createDraft`.
+  `PostDraft` 의 본문 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
+  - **`id`·`updatedAt` 은 목록 관리 전용이라 frontmatter 로 나가면 안 된다.** 막는 장치는 런타임 조건이 아니라
+    **타입**이다 — `lib/post-file.ts` 의 `PostFileFields = Omit<PostDraft, 'slug' | 'id' | 'updatedAt'>`.
+    새 목록 전용 필드를 추가하면 이 `Omit` 에도 넣을 것(안 넣으면 발행 코드가 만질 수 있게 되고 typecheck 가 조용하다).
+  - **정렬은 `updatedAt` 내림차순이고 이 모듈에만 있다.** 목록 컴포넌트에서 다시 정렬하지 말 것.
+  - **빈 draft(제목·본문 모두 공백)는 저장하지 않는다**(`isEmptyDraft`). `upsertDraft` 는 빈 draft 를 받으면
+    목록에서 **빼고**, `parseDrafts` 는 읽을 때도 걸러낸다 — '제목 없음' 빈 항목이 쌓이지 않게 양쪽에서 지킨다.
+  - **`EMPTY_DRAFT.id` 가 비어 있는 게 의도다** — 첫 렌더는 서버 HTML 과 같아야 하므로 여기서 id 를 만들면 안 된다.
+    새 글은 `createDraft()`. id 는 `crypto.randomUUID()` 지만 보안 컨텍스트에서만 있어 폴백이 필요하다.
+  - 옛 단일 키(`DRAFT_STORAGE_KEY = 'hyeonzip-draft'`)는 `readDrafts()` 가 **목록이 비었을 때만** 1회 이관하고 지운다.
+    `readDraft`/`writeDraft`/`clearDraft` 는 그 이관 경로 때문에 남아 있는 것이다.
 - **localStorage 는 첫 렌더가 아니라 마운트 후에 읽는다** — 서버 HTML 과 달라지면 hydration 이 깨진다.
   복원(`restored`) 전에는 저장하지 않는다. 안 그러면 빈 draft 가 저장본을 덮어쓴다.
 - `seriesOrder` 는 입력 도중 빈 값이 될 수 있어 draft 에 **문자열**로 담는다. frontmatter 로 낼 때 숫자로 변환할 것.

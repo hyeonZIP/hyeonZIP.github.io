@@ -213,6 +213,17 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
   794px(A4 210mm) · 718px(1cm 여백) · 624px(1in 여백) 세 폭에서 `scrollWidth <= clientWidth` 와
   **`.site-main` 하위 모든 가시 요소의 `right <= clientWidth`** 를 같이 단언한다. 후자가 없으면
   `overflow` 가 잘린 채로 통과한다.
+- **검증 수단은 규칙마다 다르다 — 변이 목록을 만들 때 규칙과 짝지을 것.** 런타임 하네스는 **타입으로만 막는 규칙**
+  (`Omit<T, '누출 필드'>` 등)을 절대 못 잡는다(런타임 산출물이 같다). 타입 가드의 변이는
+  **"그 타입을 위반하는 코드를 심었을 때 typecheck 가 실패하는가"** 로 확인한다.
+- **하네스가 실패하면 코드보다 단언을 먼저 의심할 것.** US-007 의 첫 실행 2건은 모두 기대값이 틀렸고
+  (정렬 대상의 타임스탬프 계산 착오, 필터 경로의 순서 보존), 코드를 고쳤으면 멀쩡한 규칙을 망가뜨릴 뻔했다.
+- **localStorage 를 쓰는 모듈은 `globalThis.window = { localStorage: 스텁 }` 으로 node 에서 전부 검증된다.**
+  모듈이 `typeof window` 를 **호출 시점**에 보므로 import 뒤에 심어도 되고, 던지는 스텁으로 갈아끼우면
+  사생활 보호 모드까지, `delete globalThis.window` 로 서버 경로까지 같은 하네스에서 본다.
+- **`crypto.randomUUID()` 는 보안 컨텍스트(https·localhost)에만 있다** — LAN IP dev 서버에서는 `undefined` 다.
+  폴백을 두고, 검증은 `Object.defineProperty(globalThis, 'crypto', { value: undefined })` 로 지웠다 되돌린다
+  (getter 라 대입만으로는 안 지워진다).
 - **제목 줄에 동작 버튼을 붙이는 재사용 클래스는 `.page-header`** 다(`제목 | 버튼` flex 한 줄).
   `.page-title` 의 아래 여백은 **컨테이너 스코프에서만** 지운다(`.portfolio-header .page-title` 과 같은 규칙) —
   공용 클래스를 고치면 다른 페이지 여백이 같이 무너진다.
@@ -473,4 +484,64 @@ Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
     `overflow-x: auto` 라 넓은 표가 용지에서 잘릴 수 있다(현재 콘텐츠에는 넓은 표가 없어 AC 밖으로 뒀다).
     새 화면에 PDF 저장을 붙일 때는 `.page-header` + `<PrintButton />` 한 줄이면 되고, 그 화면 전용
     인쇄 규칙을 만들지 말 것.
+---
+
+## 2026-08-05 - US-007
+- `lib/editor-draft.ts` 를 **단일 저장본 → 목록**으로 확장했다. 순수 규칙만 있는 모듈이라 UI 변경은 없고,
+  실제 배선(`/write` 2단 레이아웃·자동 저장·전환)은 US-008/009 담당이다.
+- 파일 변경:
+  - `lib/editor-draft.ts` — `PostDraft` 에 `id`/`updatedAt` 추가, 키 3종
+    (`DRAFT_STORAGE_KEY`(옛) / `DRAFTS_STORAGE_KEY` / `ACTIVE_DRAFT_STORAGE_KEY`),
+    `readDrafts`/`writeDrafts`/`upsertDraft`/`removeDraft`/`readActiveId`/`writeActiveId`/`createDraft`
+    + `createDraftId`/`isEmptyDraft`/`parseDrafts` 공개, storage 접근을 `readStorage`/`writeStorage`/`removeStorage` 로 통일
+  - `lib/post-file.ts` — `PostFileFields = Omit<PostDraft, 'slug' | 'id' | 'updatedAt'>` (frontmatter 누출을 타입으로 차단)
+  - `CLAUDE.md` — 에디터 절의 임시저장 항목을 목록 스키마로 다시 씀
+- 설계 결정(다음 반복이 그대로 이어받을 것):
+  - **`EMPTY_DRAFT.id` 는 빈 문자열**로 뒀다. 첫 렌더가 서버 HTML 과 같아야 해서 여기서 id 를 만들 수 없다.
+    새 글은 `createDraft()` 가 만들고, `upsertDraft` 는 **id 가 빈 draft 를 목록에 넣지 않는다**(가리킬 키가 없다).
+  - **빈 draft 는 upsert 에서 목록에서 빠진다**(추가 안 함이 아니라 제거). '비우기' 가 목록에
+    `제목 없음` 항목을 남기지 않게 하는 규칙이고, `parseDrafts` 도 읽을 때 같은 판정으로 걸러낸다.
+  - **마이그레이션은 `readDrafts()` 안에서, 목록이 비었을 때만** 돈다. 새 키가 이미 있으면 옛 키를 건드리지 않고,
+    빈 옛 저장본은 옮기지 않고 키만 지운다. 목록이 비었을 때만 도는 구조라 중복 이관이 원천적으로 불가능하다.
+  - **마이그레이션은 activeId 를 쓰지 않는다.** US-009 는 `readActiveId()` 가 null 이거나 목록에 없는 id 면
+    **목록 첫 항목(가장 최근)** 으로 폴백하고, 목록도 비면 `createDraft()` 로 시작할 것.
+  - `readDraft`/`writeDraft`/`clearDraft` 는 아직 `post-editor.tsx` 가 쓰고 있어 남겼다(옛 키 경로).
+    US-009 가 목록 API 로 갈아탄 뒤에는 마이그레이션이 쓰는 `readDraft` 만 남기면 된다.
+- 검증:
+  - `/tmp/draft-harness/check.mjs` **67건 전부 통과** — 스키마/ id 생성(UUID + crypto 없는 폴백 200개 무충돌) /
+    `isEmptyDraft` / 정렬·upsert·remove 순수성 / `parseDrafts` 정규화(깨진 JSON·배열 아님·항목 타입 불일치·id 없음·빈 항목) /
+    localStorage 왕복 / 마이그레이션 4종(정상 이관·중복 없음·새 키 있으면 무시·빈/깨진 옛 저장본) /
+    frontmatter 누출 / `window` 없음 / 저장 막힌 환경
+  - **변이 12종 중 11종 검출**(M1 정렬 뒤집기 4건 / M2 빈 draft 저장 3건 / M3 옛 키 미삭제 2건 / M4 재이관 2건 /
+    M5 updatedAt 미기록 4건 / M6 중복 허용 1건 / M7 필터 제거 2건 / M8 타입 가드 제거 1건 /
+    M9 crypto 폴백 제거·M10 예외 미흡수 = 크래시 / M12 frontmatter id 누출 1건).
+    **M11(타입 넓히기)만 런타임 하네스가 못 잡는데 이건 정상**이다 — 타입 변경은 런타임 산출물이 같다.
+    대신 `buildPostFile` 안에 `draft.id` 참조를 심어 typecheck 로 확인했다:
+    좁은 `Omit` 에서는 TS2339 2건, 넓히면 조용히 통과 = 가드가 살아 있다는 증거.
+  - `npm run typecheck && npm run lint && npm run build` 통과. First Load JS 는 전 페이지 그대로
+    (`/` 107kB · `/portfolio` 106kB · `/resume` 305B/103kB · `/write` 99.5kB/202kB)
+  - **CDP 13건 통과**(`/write` 스모크): 스키마 확장 후에도 제목·본문 입력 → 400ms 디바운스 저장 → 새로고침 복원 →
+    프리뷰 렌더가 그대로. 저장본 JSON 에 `id`/`updatedAt` 이 생겼고 기존 7개 필드 이름은 그대로.
+    새 키(`hyeonzip-drafts`/`hyeonzip-draft-active`)는 아직 안 쓴다(배선은 US-009).
+- **Learnings for future iterations:**
+  - **타입으로만 막는 규칙은 런타임 하네스가 절대 못 잡는다.** 변이 12종 중 하나가 '놓침' 으로 나와 하네스를
+    의심했는데, `Omit` 을 넓히는 변이는 런타임 산출물이 동일해서 당연한 결과였다. **타입 가드의 검증은
+    "그 타입을 위반하는 코드를 심었을 때 typecheck 가 실패하는가"** 다 — 변이 목록을 만들 때 검증 수단
+    (런타임/타입/빌드)을 규칙마다 짝지어 둘 것.
+  - **하네스가 실패하면 코드보다 단언을 먼저 의심할 것.** 첫 실행의 2건 모두 내 기대값이 틀렸다
+    (`upsert(list, c, 250)` 는 250 으로 찍히니 300 짜리 뒤에 오고, 빈 draft 경로는 필터라 입력 순서를 보존한다).
+    "정렬이 안 된다" 로 코드를 고쳤으면 멀쩡한 규칙을 망가뜨릴 뻔했다.
+  - **localStorage 를 쓰는 모듈은 `globalThis.window = { localStorage: 스텁 }` 만으로 node 에서 전부 검증된다.**
+    모듈이 `typeof window` 를 **호출 시점**에 보므로 import 후에 심어도 되고, 중간에 던지는 스텁으로 갈아끼우면
+    사생활 보호 모드(저장 차단)까지 재현된다. `delete globalThis.window` 로 서버 경로도 같은 하네스에서 본다.
+  - **`crypto.randomUUID()` 는 보안 컨텍스트(https·localhost)에서만 있다.** LAN IP 로 띄운 dev 서버에서는
+    `undefined` 라 폴백이 없으면 크래시한다. 검증은 `Object.defineProperty(globalThis, 'crypto', { value: undefined })`
+    로 지웠다가 되돌리면 된다(`globalThis.crypto` 는 getter 라 대입만으로는 안 지워진다).
+  - **저장 스키마를 넓힐 때 옛 키를 읽는 경로가 남아 있으면 그 자리에서 '없는 필드' 를 채워야 한다.**
+    `toDraft` 가 `id: ''`/`updatedAt: 0` 으로 정규화하므로 옛 저장본도 그대로 통과하고,
+    마이그레이션이 `legacy.id || createDraftId()` 로 id 만 붙인다 — 옛 저장본 파싱 코드를 따로 두지 않았다.
+  - **US-008/009 가 받아갈 것**: 목록 컴포넌트는 `readDrafts()` 가 준 순서를 그대로 그리면 되고
+    (정렬은 이 모듈에만 있다), 삭제는 `removeDraft(list, id)` → `writeDrafts(...)`,
+    저장은 `upsertDraft(list, draft)` → `writeDrafts(...)` 다. 활성 전환 시 **현재 draft 를 먼저 upsert** 한 뒤
+    `writeActiveId(다음 id)` 순서를 지킬 것(반대로 하면 마지막 입력이 날아간다).
 ---

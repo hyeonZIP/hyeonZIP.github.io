@@ -135,8 +135,8 @@
         "npm run lint && npm run build 통과"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "lib/editor-draft.ts 를 목록 스키마로 확장(PostDraft 에 id/updatedAt, 키 3종, readDrafts/writeDrafts/upsertDraft/removeDraft/readActiveId/writeActiveId/createDraft + createDraftId/isEmptyDraft/parseDrafts). EMPTY_DRAFT.id 는 빈 문자열로 뒀다 — 첫 렌더가 서버 HTML 과 같아야 해서 id 를 여기서 만들 수 없다(새 글은 createDraft()). 빈 draft 는 upsert 에서 목록에서 '빠지고'(추가 안 함이 아니라 제거) parseDrafts 도 읽을 때 같은 판정으로 거른다. 마이그레이션은 readDrafts() 안에서 목록이 비었을 때만 돌아 중복 이관이 구조적으로 불가능하다(빈 옛 저장본은 옮기지 않고 키만 삭제). frontmatter 누출은 런타임 조건이 아니라 타입으로 막는다 — lib/post-file.ts 의 PostFileFields = Omit<PostDraft,'slug'|'id'|'updatedAt'>. /tmp 하네스 67건 통과 + 변이 12종 중 11종 검출, 유일한 '놓침' 인 M11(Omit 넓히기)은 런타임 산출물이 같아 당연한 것이라 buildPostFile 에 draft.id 참조를 심어 typecheck 로 확인(좁은 타입 TS2339 2건, 넓히면 조용히 통과). typecheck/lint/build 통과, First Load JS 전 페이지 동일. CDP 13건으로 /write 임시저장 왕복(입력→디바운스 저장→새로고침 복원)이 스키마 확장 후에도 그대로임을 확인. 배선(2단 레이아웃·자동 저장·전환)은 US-008/009 담당이라 새 키는 아직 쓰이지 않는다."
     },
     {
       "id": "US-008",
