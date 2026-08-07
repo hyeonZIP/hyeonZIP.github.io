@@ -27,12 +27,205 @@ npm run typecheck && npm run lint && npm run build
 `npm run lint` 는 `eslint .` 다 (`next lint` 는 Next 16 에서 제거되어 쓰지 않는다).
 `next-env.d.ts` 는 빌드가 생성하는 파일이라 gitignore + eslint ignore 양쪽에 들어가 있다.
 
+## 스타일 & 테마
+
+스타일은 CSS-in-JS/Tailwind 없이 **`app/globals.css` 한 파일의 CSS 변수 + BEM 유사 클래스**로 관리한다.
+새 UI 를 만들 때 색상·간격을 하드코딩하지 말고 `--color-*`, `--space-*`, `--radius-*` 토큰을 쓸 것.
+
+테마는 `<html data-theme="dark|light">` 로 스위칭한다. 라이트 값은 `[data-theme='light']` 블록에만 있고
+`:root` 에는 다크 값이 들어 있다 (속성이 아직 없어도 다크로 그려진다).
+
+- `lib/theme.ts` — `THEME_STORAGE_KEY` / `DEFAULT_THEME` 단일 출처
+- `components/theme-script.tsx` — `<head>` 인라인 스크립트. hydration 전에 `data-theme` 을 확정해 깜빡임을 막는다
+- `components/theme-toggle.tsx` — 클릭 시 `data-theme` 갱신 + localStorage 저장
+
+`app/layout.tsx` 의 `<html>` 에는 `suppressHydrationWarning` 이 필요하다 (인라인 스크립트가 속성을 바꾸므로).
+**테마 의존 아이콘/그래픽은 React state 로 분기하지 말고 CSS `[data-theme='...']` 셀렉터로 분기할 것** —
+state 는 hydration 이후에나 맞춰져서 첫 페인트에 깜빡인다.
+
+공용 컴포넌트는 루트 `components/`, 유틸은 루트 `lib/` 에 두고 `@/` 별칭으로 임포트한다
+(`app/` 하위에 두면 라우트로 오인되기 쉽다).
+
+## 마크다운 렌더링
+
+`lib/markdown.ts` 의 `renderMarkdown(source) => htmlString` 이 단일 진입점이다
+(unified: remark-parse → remark-gfm → remark-rehype → rehype-highlight → 커스텀 `rehypeCodeWindow` → rehype-stringify).
+fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에서 호출할 수 있다.
+
+- **빌드 타임 렌더 페이지**: 서버 컴포넌트에서 `renderMarkdown()` 을 호출하고 `<MarkdownContent html={...} />` 에 넘긴다
+- **브라우저 실시간 렌더**(에디터 프리뷰): `<MarkdownPreview source={...} />`. 이 경로만 파서가 클라이언트 번들에 포함된다
+
+`MarkdownContent` 는 클라이언트 컴포넌트지만 **`lib/markdown.ts` 를 임포트하면 안 된다** —
+임포트하는 순간 unified/highlight.js 전체(~90kB)가 클라이언트 번들에 끌려온다.
+그래서 복사 버튼 라벨은 의존성 없는 `lib/codeblock.ts` 에 따로 두고 양쪽이 공유한다.
+
+코드블럭 마크업(`.codeblock` > `.codeblock__bar` + `<pre>`)은 rehype 플러그인이 HTML 문자열로 만들기 때문에
+복사 버튼은 React 노드가 아니다. 클릭은 `MarkdownContent` 의 **이벤트 위임**(`[data-copy]`)으로 처리하고
+라벨은 DOM 을 직접 갱신한다. 마크업 클래스명을 바꾸면 이 핸들러도 같이 고쳐야 한다.
+
+`remark-raw` 를 쓰지 않으므로 마크다운 안의 raw HTML 은 이스케이프된다(에디터 입력 XSS 방지). 의도된 동작이다.
+문법 하이라이팅 색은 `--code-*` CSS 변수로 테마별 정의 → highlight.js 의 `.hljs-*` 클래스에 매핑돼 있다.
+
+## URL 쿼리로 만드는 필터 UI
+
+static export 는 서버가 쿼리스트링을 볼 수 없다. 필터·선택 상태는 **`useSearchParams()` 로 클라이언트에서만** 읽는다.
+그러면 Next 가 해당 라우트를 CSR 로 bail-out 시키므로 **`<Suspense>` 경계가 필수**다 (없으면 빌드 실패).
+
+fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**을 서버에서 그린다 —
+정적 HTML 에 전체 콘텐츠가 그대로 들어가 SEO·JS 비활성 환경이 살고, 첫 페인트도 맞는다.
+그래서 화면은 `selectedTag` 만 받는 순수 표현 컴포넌트(`components/tag-filter-view.tsx`)로 두고
+서버(fallback)와 클라이언트(`components/tag-filter.tsx`)가 공유한다. `/tags/` 가 이 구조의 레퍼런스다.
+
+선택/해제는 state 가 아니라 **링크**로 표현한다(선택된 칩의 href = 쿼리 없는 경로).
+그래야 새로고침·뒤로가기·링크 공유가 공짜로 따라온다. 칩 링크에는 `scroll={false}` 를 준다.
+쿼리에 존재하지 않는 값이 들어오면 빈 목록 대신 **선택 없음으로 폴백**시킬 것.
+
+`/series/` 도 같은 4종 세트다: `lib/series.ts`(경로·쿼리 상수 + 링크 생성) →
+`series-list.tsx`(선택 가능한 목록) → `series-filter-view.tsx`(순수 표현) → `series-filter.tsx`(`'use client'`).
+**필터 뷰가 정렬·필터까지 클라이언트에서 하면 그 규칙도 fs 비의존 모듈에 있어야 한다**
+(`postsInSeries`/`bySeriesOrder` 가 `lib/series.ts` 에 있고 `lib/posts.ts` 가 그걸 쓴다 — 반대 방향이 아니다).
+
+블로그 탭 안의 보기 전환(글/태그/시리즈)은 `components/blog-views-nav.tsx` 다.
+활성 항목을 `usePathname()` 이 아니라 **`current` prop** 으로 받아 서버 컴포넌트로 남겼다 —
+보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
+`VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
+
+헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
+`.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
+
+## 에디터 (/write)
+
+분할 화면 마크다운 에디터. 상태·임시저장은 전부 클라이언트(`components/post-editor.tsx`)에 있고,
+서버 페이지(`app/write/page.tsx`)는 빌드 타임에 아는 값(기존 시리즈명, 태그 인덱스)만 props 로 내려준다.
+**자동완성 후보를 위해 JSON 파일을 따로 만들지 말 것** — static export 에서 props 는 빌드 타임에 계산돼
+페이지 payload 에 JSON 으로 박히므로 결과가 같고, 파일을 두면 `lib/posts.ts` 와 동기화가 어긋난다.
+
+- **임시저장 키·스키마는 `lib/editor-draft.ts` 단일 출처**(`DRAFT_STORAGE_KEY`/`PostDraft`/`readDraft`/`writeDraft`/`clearDraft`).
+  `PostDraft` 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
+- **localStorage 는 첫 렌더가 아니라 마운트 후에 읽는다** — 서버 HTML 과 달라지면 hydration 이 깨진다.
+  복원(`restored`) 전에는 저장하지 않는다. 안 그러면 빈 draft 가 저장본을 덮어쓴다.
+- `seriesOrder` 는 입력 도중 빈 값이 될 수 있어 draft 에 **문자열**로 담는다. frontmatter 로 낼 때 숫자로 변환할 것.
+  `slug` 도 draft 에 있지만 frontmatter 가 아니라 **파일 경로**다(아래 발행 절 참고).
+- 프리뷰 입력은 `useDeferredValue` 로 미룬다(키 입력마다 마크다운 파서를 돌리지 않기 위해).
+- **좁은 화면 탭 전환은 CSS 로 한다**: `.editor__split[data-pane]` + `@media (max-width: 900px)`.
+  두 패널 모두 DOM 에 남아 넓은 화면에서는 탭 state 가 아무 영향이 없다.
+- `.editor` 는 본문 폭(`--content-width`)보다 넓어야 해서 `--wide-width` + 음수 `margin-inline` 으로 부모를 벗어난다.
+  같은 게 필요한 화면은 이 패턴을 재사용할 것.
+
+태그 입력은 `components/tag-input.tsx` 다(선택된 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩).
+컴포넌트는 표시와 키 입력만 맡고 **표기·중복·매칭 규칙은 `lib/tags.ts`** 에 있다
+(`normalizeTag` / `isSameTag` / `addTag` / `removeTag` / `suggestTags`). 태그를 다루는 새 UI 는 이 함수들을 쓸 것 —
+`addTag` 가 대소문자만 다른 입력을 기존 표기로 흡수시켜(`css` → `CSS`) 같은 태그가 표기별로 갈라지는 걸 막는다.
+드롭다운을 `<datalist>` 로 만들지 않은 이유는 브라우저마다 매칭 방식이 다르고 사용 횟수를 함께 보여줄 수 없기 때문이다.
+후보의 하이라이트가 없을 때 Enter 는 **입력값 그대로** 추가한다(부분 매칭 후보가 새 태그 입력을 가로채면 안 된다).
+
+## 발행 (GitHub Contents API)
+
+서버가 없으므로 **브라우저가 GitHub 을 직접 호출**해 `content/posts/{slug}.md` 를 `main` 에 커밋한다.
+UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 있다:
+
+- `lib/github.ts` — 저장소 좌표(`GITHUB_OWNER`/`GITHUB_REPO`/`GITHUB_BRANCH`), PAT 저장 키
+  (`TOKEN_STORAGE_KEY` + `readToken`/`writeToken`/`clearToken`), `getFileSha`/`putFile`,
+  그리고 **상태 코드 → 한국어 메시지 변환**(`GitHubError`/`publishErrorMessage`).
+  컴포넌트가 HTTP 상태를 직접 해석하지 않게 여기서 다 흡수한다(네트워크 예외 포함).
+- `lib/post-file.ts` — `slugify` / `todayISO` / `buildPostFile` / `postFilePath`. 순수 함수라
+  `node --experimental-strip-types` 로 바로 돌려볼 수 있다(`gray-matter` 로 파싱해 로더 규칙과 대조하면 회귀 확인이 끝난다).
+
+**`buildPostFile` 의 frontmatter 필드명·타입은 `lib/posts.ts` 의 `toPost` 와 짝이다.**
+`date` 는 따옴표를 씌워 문자열로(안 그러면 gray-matter 가 `Date` 로 파싱한다), `seriesOrder` 는 숫자로,
+`series` 가 비면 두 필드를 아예 쓰지 않는다. 한쪽만 바꾸면 발행은 성공하는데 글이 목록에서 사라진다.
+
+- slug 는 `draft.slug` 가 비어 있으면 제목에서 자동 생성한다(`draft.slug || slugify(title)`).
+  즉 **draft 에는 수동으로 고쳤을 때만 값이 남고**, 비우면 다시 자동 생성으로 돌아간다.
+- 덮어쓰기는 `getFileSha()` 가 sha 를 돌려줬을 때만 확인을 띄우고, 그 sha 를 PUT 에 실어 보낸다(없으면 새 글).
+- 본문은 UTF-8 → base64 로 인코딩한다. `btoa(content)` 는 한글에서 깨지므로 `TextEncoder` 를 거칠 것.
+- PAT 는 이 브라우저의 localStorage 에만 있다. 발급 절차와 주의사항은 README 에 있다.
+
+## 댓글 (Giscus)
+
+포스트 상세 하단의 `components/comments.tsx` 가 `<script src="giscus.app/client.js">` 를 DOM 에 직접 넣는다
+(giscus 는 data-* 속성으로만 설정을 받아서 React 노드로 표현할 수 없다).
+설정값·속성·메시지는 전부 **`lib/giscus.ts` 단일 출처**다(`GISCUS_CONFIG` / `giscusAttributes` / `giscusThemeMessage` /
+`isGiscusConfigured`). 컴포넌트는 giscus 의 옵션 이름을 몰라야 한다.
+
+- **`categoryId` 가 비면 스크립트를 넣지 않고 안내문을 그린다.** id 없이 위젯을 띄우면 giscus 가 에러 iframe 만 그린다.
+  Discussions 활성화 + giscus 앱 설치 절차는 README 에 있다(코드로 자동화 불가).
+- **테마 동기화는 토글 컴포넌트와 연결하지 말고 `MutationObserver` 로 `<html data-theme>` 을 관찰한다.**
+  테마의 단일 출처가 DOM 속성이므로, 테마를 바꾸는 주체가 늘어도 이 코드는 그대로다.
+  `postMessage` 의 targetOrigin 은 `GISCUS_ORIGIN` 으로 고정할 것(`'*'` 금지).
+- **`usePathname()` 을 effect 의존성에 둔다.** 매핑이 `pathname` 이라 클라이언트 내비게이션으로 다른 글에 가면
+  위젯을 다시 만들어야 한다. cleanup 에서 `container.replaceChildren()` 로 이전 iframe 을 지운다.
+
+## 조회수·좋아요 (Supabase)
+
+서버가 없으므로 브라우저가 Supabase REST/RPC 를 직접 호출한다. 설정·요청 규칙은 **`lib/supabase.ts` 단일 출처**
+(`SUPABASE_CONFIG` / `isSupabaseConfigured` / `requestStats` / `incrementView` / `toggleLike` / `formatCount`).
+
+- **이 모듈의 함수는 throw 하지 않는다.** 미설정·네트워크·권한 오류는 전부 `null` 이고 UI 는 카운트만 숨긴다.
+  단 **'실패(null)' 와 '아직 기록 없음(0)' 은 구분**해야 한다 — 실패를 0 으로 보여주면 오프라인에서 조회수가 0 으로 보인다.
+- 목록 카드가 각자 `requestStats(slug)` 를 불러도 요청은 1건이다(`queueMicrotask` 로 같은 커밋의 slug 를 모아 `in.(...)`).
+  카드마다 개별 요청을 넣지 말 것.
+- **쓰기는 RLS 로 막고 증감은 `security definer` RPC 두 개(`increment_view`/`toggle_like`)로만** 한다.
+  테이블·정책·함수 SQL 은 README 의 '조회수·좋아요 (Supabase)' 절이 단일 출처다(코드에서 자동화 불가한 수동 1회 설정).
+- 좋아요의 브라우저당 1회 제한은 로그인이 없어 **localStorage 로만** 만든다 — 키·읽기·쓰기는 `lib/post-likes.ts`.
+  **서버 카운트가 실제로 바뀐 뒤에만** 기록한다(실패 시 상태를 되돌릴 필요가 없다).
+- 상세의 조회수 +1 은 `components/post-stats-bar.tsx` 가 마운트될 때다. 모듈 스코프 `Set` 으로 이미 센 slug 를 기억해
+  StrictMode 의 이중 effect·클라이언트 내비게이션 왕복으로 중복 집계되지 않게 한다.
+- 목록 카드의 조회수는 `components/post-views.tsx`. `post-card.tsx` 는 태그/시리즈 뷰에서 클라이언트 렌더되므로
+  여기에 서버 전용 모듈을 끌어들이면 안 된다는 제약이 그대로 적용된다.
+
 ## 콘텐츠
 
 글/포트폴리오는 `content/posts/*.md`, `content/portfolio/*.md` 마크다운 파일이고
 **파일명이 곧 slug** 다. frontmatter 스키마는 README 참고. 파서를 추가할 때
 frontmatter 필드명은 에디터(`/write`)의 발행 로직과 정확히 일치해야 한다 —
 한쪽만 바꾸면 발행된 글이 목록에서 사라진다.
+
+포스트 로딩은 `lib/posts.ts` 가 단일 진입점이다
+(`getAllPostMeta` / `getAllPostSlugs` / `getPostBySlug` / `getSeriesNavigation` / `getAllSeries` / `getAllTags` / `formatPostDate`).
+`node:fs` 를 쓰므로 **서버 전용** — 클라이언트 컴포넌트에서 임포트하면 빌드가 깨진다. 필요한 값은 props 로 내려줄 것.
+목록 정렬은 date 내림차순이지만 **시리즈 안에서는 `seriesOrder` 오름차순**이다
+(`lib/series.ts` 의 `bySeriesOrder`/`postsInSeries` 가 단일 출처 — `getSeriesNavigation` 과 시리즈 뷰가 같은 걸 쓴다).
+`getAllSeries()` 는 시리즈별 `{ series, count, updatedAt }` 을 최근 업데이트순으로 준다.
+
+클라이언트에서도 필요한 타입·표기 함수는 fs 의존이 없는 모듈에 두고 `lib/posts.ts` 가 재수출한다:
+`lib/post-meta.ts`(`PostMeta` / `formatPostDate`),
+`lib/tags.ts`(`TagCount` / `TAGS_PATH` / `TAG_QUERY_PARAM` / `tagHref` + 태그 조작 규칙 `normalizeTag`·`isSameTag`·`addTag`·`removeTag`·`suggestTags`),
+`lib/series.ts`(`SeriesSummary` / `SERIES_PATH` / `SERIES_QUERY_PARAM` / `seriesHref` / `bySeriesOrder` / `postsInSeries`).
+**클라이언트에서 렌더될 수 있는 컴포넌트는 `@/lib/posts` 가 아니라 이 모듈들에서 임포트할 것** —
+`components/post-card.tsx` 가 그 예다(태그 필터 뷰가 클라이언트에서 이 카드를 그린다).
+서버 코드는 지금처럼 `@/lib/posts` 하나만 보면 된다.
+
+태그 칩은 두 종류다: `components/tag-chips.tsx`(개수 없는 단순 칩, 목록 카드·상세 공유)와
+`components/tag-cloud.tsx`(사용 횟수 배지 + 선택 강조, 태그 뷰 전용).
+칩이 링크이므로 **카드 전체를 감싸는 `<Link>` 안에 넣으면 안 된다**(링크 중첩).
+
+frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드로 문자열/배열/숫자를 걸러내고,
+빈 `series` 는 `null` 로, `gray-matter` 가 `Date` 로 파싱해버린 `date` 는 `YYYY-MM-DD` 문자열로 되돌린다.
+날짜 표기(`formatPostDate`)는 `toLocaleDateString` 대신 문자열 파싱으로 만든다 —
+빌드 머신과 브라우저의 타임존/로케일이 달라 hydration mismatch 가 나기 때문.
+
+## 포트폴리오
+
+포트폴리오 로딩은 `lib/portfolio.ts` 가 단일 진입점이다
+(`getAllPortfolioMeta` / `getAllPortfolioSlugs` / `getPortfolioBySlug`). `lib/posts.ts` 와 같은 모양이고
+`node:fs` 를 쓰므로 **서버 전용**이다. 포트폴리오 화면에는 클라이언트 필터가 없어 타입 분리 모듈을 두지 않았다 —
+클라이언트에서 렌더할 일이 생기면 그때 `lib/portfolio-meta.ts` 로 쪼개고 재수출을 남길 것(`lib/post-meta.ts` 패턴).
+
+- 로더가 frontmatter 를 정규화한다: 빈 `thumbnail` 은 `null`,
+  `links` 객체는 **UI 가 키 이름을 모르게** `{ key, label, url }` 배열로 편다(`LINK_LABELS` 가 표시 이름 단일 출처).
+- 목록 정렬은 `period` **내림차순**이다. `period` 가 `2026.07 ~ 진행 중` 처럼 **시작 시점(YYYY.MM)으로 시작**한다는
+  전제 위에서 문자열 비교만 한다 — 표기를 바꾸려면 `byRecentPeriod` 도 같이 봐야 한다.
+- 기술 스택 칩은 `components/tech-chips.tsx`. 태그 칩과 달리 **링크가 아니라** 카드 `<Link>` 안에 둬도 된다.
+- 썸네일은 `next/image` 가 아니라 `<img>` 다. `images.unoptimized: true` 라 최적화 로더가 이미 꺼져 있어
+  얻는 게 없고 클라이언트 JS 만 ~8kB 늘어난다(`/portfolio` First Load 111kB → 106kB).
+  비율은 CSS `aspect-ratio` 가 잡는다. `@next/next/no-img-element` 는 그래서 그 줄에서만 끈다.
+- 썸네일이 없으면 제목 첫 글자 플레이스홀더를 그린다(`.portfolio-card__placeholder`).
+- 상세(`app/portfolio/[slug]/page.tsx`)의 외부 링크 버튼은 `components/portfolio-links.tsx` 다.
+  **표시 이름을 여기서 정하지 말 것** — 로더의 `LINK_LABELS` 가 단일 출처라 새 링크 종류는 거기에 추가한다.
+  외부 도메인이라 `next/link` 가 아니라 `<a target="_blank" rel="noopener noreferrer">` 다.
+- 상세 헤더는 `.post-header` 가 아니라 `.portfolio-header`(flex + gap)다. 칩·링크 줄이 더 있어서
+  `.page-title` 의 아래 여백을 `.portfolio-header .page-title` 에서 0 으로 지운다.
 
 ## npm audit
 

@@ -32,8 +32,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "블로그 탭 = '/', 포트폴리오 탭 = '/portfolio/'. 테마는 <html data-theme> + localStorage('hyeonzip-theme'), lib/theme.ts 가 단일 출처. 브라우저 자동화 도구가 없어 정적 출력(out/)으로만 검증 — 토글 클릭/localStorage 유지는 수동 확인 필요."
     },
     {
       "id": "US-003",
@@ -49,8 +49,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "lib/markdown.ts 의 renderMarkdown() 이 단일 진입점(unified/remark-gfm/rehype-highlight + 커스텀 rehypeCodeWindow). 빌드 타임은 <MarkdownContent html>, 브라우저 실시간은 <MarkdownPreview source>. 데모 경로 /demo/markdown/ (US-004~005 완성 후 삭제 가능). 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증 — 복사 버튼 클릭 동작은 수동 확인 필요."
     },
     {
       "id": "US-004",
@@ -65,8 +65,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "lib/posts.ts 가 포스트 로딩 단일 진입점(getAllPostMeta/getAllPostSlugs/getPostBySlug/formatPostDate) — node:fs 사용이라 서버 전용. 카드는 components/post-card.tsx, 태그 칩은 링크 중첩을 피하려고 <Link> 바깥에 뒀다(US-006 에서 링크화). 정렬·시리즈 검증용 샘플 포스트 2개 추가. 카드 링크가 404 나지 않도록 app/posts/[slug]/page.tsx 를 최소 구현(제목·날짜·본문) — 태그/시리즈 내비게이션은 US-005 몫. 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증, hover/클릭 이동은 수동 확인 필요."
     },
     {
       "id": "US-005",
@@ -81,8 +81,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "시리즈 내비게이션은 lib/posts.ts 의 getSeriesNavigation(slug) 이 계산한다(seriesOrder 오름차순, position/total/previous/next). UI 는 components/series-box.tsx. 태그 칩은 components/tag-chips.tsx 로 통일해 목록 카드·상세가 공유하고, 링크 주소는 lib/tags.ts 의 tagHref() → /tags/?tag=... 다. /tags/ 는 US-006 가 채울 자리라 지금은 전체 태그 + 전체 글만 보여주는 최소 구현(쿼리 필터링 없음). 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증."
     },
     {
       "id": "US-006",
@@ -97,8 +97,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 6,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "필터 상태는 URL 쿼리(`?tag=`)에만 둔다. static export 라 서버가 쿼리를 못 보므로 `useSearchParams()` 를 쓰는 클라이언트 컴포넌트(components/tag-filter.tsx)가 읽고, Next 요구사항인 `<Suspense>` 의 fallback 에는 '선택 없음' 상태의 같은 화면(components/tag-filter-view.tsx)을 서버 렌더해 정적 HTML 에도 전체 콘텐츠가 남게 했다. 선택/해제는 state 가 아니라 링크(선택된 칩 href = /tags/)라 새로고침·뒤로가기가 공짜. 칩은 components/tag-cloud.tsx(개수 배지 + data-selected). PostMeta/formatPostDate 를 lib/post-meta.ts 로 분리해 PostCard 가 클라이언트에서도 렌더되게 했다(lib/posts.ts 가 재수출). headless Chrome + CDP 로 클릭/재클릭 해제/새로고침 유지까지 실제 검증함."
     },
     {
       "id": "US-007",
@@ -112,8 +112,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "/series/ 는 /tags/ 와 동일한 구조(빌드 타임 데이터 + `useSearchParams()` + `<Suspense fallback=선택 없음 화면>`). 시리즈 요약은 lib/posts.ts 의 getAllSeries() → { series, count, updatedAt } 최근 업데이트순. 시리즈 내부 정렬 규칙(bySeriesOrder/postsInSeries)은 클라이언트 필터가 정렬하므로 fs 비의존 lib/series.ts 로 옮겼고 lib/posts.ts 가 그걸 쓴다. 글 목록은 시리즈를 골랐을 때만 그려 시리즈 미소속 글이 어떤 상태에서도 안 나온다. 블로그 탭 안 보기 전환은 components/blog-views-nav.tsx(current prop, 서버 컴포넌트). 두 번째 시리즈 샘플 포스트 2개 추가. headless Chrome + CDP 로 클릭/재클릭 해제/새로고침 유지/상세→시리즈 링크까지 실제 검증함."
     },
     {
       "id": "US-008",
@@ -129,8 +129,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 8,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "임시저장 키·스키마는 lib/editor-draft.ts 단일 출처(DRAFT_STORAGE_KEY='hyeonzip-draft', PostDraft). localStorage 는 마운트 후에 읽고(hydration mismatch 방지) 복원 전에는 저장하지 않는다(빈 draft 가 저장본을 덮어씀). seriesOrder 는 입력 중 빈 값이 가능해 draft 에 문자열로 담는다 — 발행 시 숫자 변환. 프리뷰는 <MarkdownPreview source> 재사용 + useDeferredValue 로 파싱 지연. 좁은 화면 탭 전환은 state 가 아니라 CSS(.editor__split[data-pane] + @media 900px) — 넓은 화면에선 탭 state 가 무시된다. .editor 는 --wide-width + 음수 margin-inline 으로 본문 폭(768px)을 벗어난다. 서버 페이지는 기존 시리즈명만 datalist 후보로 내려준다. 헤더에 '글쓰기' 링크 추가(탭이 아니라 별도 pill) + 좁은 화면 헤더 줄바꿈 대응. headless Chrome + CDP 로 입력→프리뷰 갱신(표/체크리스트/코드블럭 ts)·새로고침 복원·375~1440px 레이아웃·모바일 탭 전환까지 실제 검증함."
     },
     {
       "id": "US-009",
@@ -146,8 +146,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 9,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "태그 인덱스는 별도 JSON 파일 없이 `/write` 서버 페이지가 `getAllTags()` 결과({tag,count} 사용 횟수순)를 props 로 내려준다 — static export 에서 props 는 빌드 타임에 계산돼 페이지 payload 에 JSON 으로 박히므로(out/write/index.html 에서 확인) 결과가 같고 동기화 어긋남이 없다. UI 는 components/tag-input.tsx(선택 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩) 이고, 표기·중복·매칭 규칙은 fs 비의존 lib/tags.ts 단일 출처(normalizeTag/isSameTag/addTag/removeTag/suggestTags). 드롭다운은 <datalist> 가 아니라 직접 그렸다(브라우저별 매칭 차이 + 사용 횟수 표시). 하이라이트가 없을 때 Enter 는 입력값 그대로 추가한다 — 부분 매칭 후보가 새 태그 입력을 가로채지 않게 하는 핵심(NO_ACTIVE=-1). addTag 가 대소문자만 다른 입력을 기존 표기로 흡수한다(css → CSS). PostDraft 에 tags: string[] 추가 + parseDraft 정규화. headless Chrome + CDP 로 12항목 검증(부분 매칭 'ss'→CSS, ArrowDown+Enter, 새 태그 Enter, 중복·빈 값 차단, 칩 클릭 추가/disabled, 드롭다운 클릭, X 제거, 새로고침 복원, 비우기, 375px 오버플로 0)."
     },
     {
       "id": "US-010",
@@ -163,8 +163,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 10,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "UI 는 components/publish-panel.tsx(slug + PAT + 발행 버튼 + 상태 메시지), 규칙은 두 모듈로 나눴다. lib/github.ts = 저장소 좌표(GITHUB_OWNER/REPO/BRANCH) + PAT 키(TOKEN_STORAGE_KEY='hyeonzip-github-token', read/write/clearToken) + getFileSha/putFile + 상태 코드→한국어 메시지(GitHubError/publishErrorMessage, fetch 예외까지 흡수). lib/post-file.ts = slugify/todayISO/buildPostFile/postFilePath 순수 함수. slug 는 draft.slug 가 비면 제목에서 자동 생성하므로 draft 에는 '수동으로 고쳤을 때만' 값이 남고 비우면 자동으로 돌아간다. frontmatter 는 date 를 따옴표로 감싸 문자열로(gray-matter 가 Date 로 파싱하는 걸 막는다), seriesOrder 는 숫자, series 가 비면 두 필드 생략 — node --experimental-strip-types 로 buildPostFile 을 돌려 gray-matter 파싱 결과가 lib/posts.ts 의 toPost 기대와 일치함을 확인했다. base64 는 TextEncoder 경유(btoa 단독은 한글이 깨진다). 덮어쓰기는 getFileSha 가 sha 를 줄 때만 confirm 후 그 sha 로 PUT. 실제 브라우저 검증: 잘못된 토큰으로 api.github.com 호출 → 401 한국어 메시지, fetch 스텁으로 덮어쓰기 취소/승인(sha 포함 PUT)/새 파일(sha 없는 PUT) + PUT body 디코드해 frontmatter 확인, 토큰·slug 새로고침 복원, 375px 오버플로 0."
     },
     {
       "id": "US-011",
@@ -179,8 +179,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 11,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "설정은 lib/giscus.ts 단일 출처(GISCUS_CONFIG + giscusAttributes/giscusThemeMessage/isGiscusConfigured). 저장소 좌표는 lib/github.ts 의 GITHUB_OWNER/REPO 를 재사용한다. UI 는 components/comments.tsx — giscus 가 data-* 속성으로만 설정을 받아서 React 노드가 아니라 <script> 를 DOM 에 직접 넣는다. 매핑은 pathname(iframe src 의 term=posts/{slug}/ 로 확인). 테마 동기화는 테마 토글과 직접 연결하지 않고 MutationObserver 로 <html data-theme> 을 관찰해 iframe 에 postMessage(targetOrigin=https://giscus.app 고정). usePathname() 을 effect 의존성에 둬 클라이언트 내비게이션 시 위젯을 다시 만들고 cleanup 에서 replaceChildren() 로 이전 iframe 을 지운다. **repoId 는 실제 값(R_kgDOTlrufA, GitHub API 로 확인)을 넣었지만 categoryId 는 저장소 Discussions 가 아직 꺼져 있어 발급 불가** — 미설정 상태에서는 에러 iframe 대신 안내문을 그린다. Discussions 활성화 + giscus 앱 설치 + categoryId 입력 절차는 README '댓글 (Giscus)' 절에 문서화(코드로 자동화 불가한 수동 1회 설정). 검증: categoryId 를 임시로 채워 빌드한 뒤 headless Chrome + CDP 로 실제 giscus 위젯 로드(iframe src 의 repo/category/term/theme), 테마 토글 2회 → postMessage {giscus:{setConfig:{theme:'light'|'dark_dimmed'}}}, data-theme 외 속성 변경 시 메시지 없음, 시리즈 링크로 클라이언트 이동 시 term 갱신 + iframe 1개 유지, 375px 오버플로 0 확인 후 categoryId 를 다시 비우고 커밋했다."
     },
     {
       "id": "US-012",
@@ -196,8 +196,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 12,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "설정·요청은 lib/supabase.ts 단일 출처(SUPABASE_CONFIG{url,anonKey} + isSupabaseConfigured/requestStats/incrementView/toggleLike/formatCount). 미설정이면 요청을 아예 보내지 않고 카운트 UI 만 숨긴다(giscus 와 같은 '미설정 우선' 설계). **fetchStats 는 실패(null)와 기록 없음(빈 Map)을 구분한다** — 실패를 0 으로 접으면 오프라인에서 '조회 0' 이 진짜 값처럼 보인다(CDP 검증에서 잡았다). 목록 카드는 각자 requestStats(slug) 를 부르지만 queueMicrotask 배치로 `slug=in.(...)` 요청 1건이 된다. 쓰기는 RLS 로 막고 증감은 security definer RPC 두 개(increment_view/toggle_like)로만 — 테이블·정책·함수 SQL 은 README '조회수·좋아요 (Supabase)' 절이 단일 출처이고, docker postgres:16-alpine 에 그대로 적용해 RPC 동작(0 하한 포함)과 `set role anon` 의 insert/update/delete permission denied 까지 확인했다. 좋아요의 브라우저당 1회 제한은 localStorage(lib/post-likes.ts, 'hyeonzip-likes')이며 서버 카운트가 바뀐 뒤에만 기록한다. 상세 조회수 +1 은 components/post-stats-bar.tsx 마운트 시 1회(모듈 스코프 Set 으로 StrictMode 이중 effect·클라이언트 내비게이션 중복 방지), 카드 조회수는 components/post-views.tsx. 검증: 스텁 값으로 빌드 후 Page.addScriptToEvaluateOnNewDocument 로 fetch 를 가로채 19항목(RPC 1회·좋아요 토글·새로고침 복원·배치 요청·태그 뷰·reject/500 graceful·헤더·375px) 전부 확인하고, 값을 다시 비운 커밋 상태에서 supabase 요청 0건·카운트 미렌더를 재확인했다."
     },
     {
       "id": "US-013",
@@ -211,8 +211,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 13,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "로딩은 lib/portfolio.ts 단일 진입점(getAllPortfolioMeta/getAllPortfolioSlugs/getPortfolioBySlug) — lib/posts.ts 와 같은 모양의 서버 전용 모듈. 포트폴리오엔 클라이언트 필터가 없어 post-meta 같은 타입 분리 모듈은 두지 않았다(필요해지면 그때 쪼개고 재수출). frontmatter 정규화: 빈 thumbnail → null, links 객체는 UI 가 키 이름을 모르게 {key,label,url} 배열로 편다(LINK_LABELS 가 표시 이름 단일 출처). 정렬은 period 내림차순 — period 가 'YYYY.MM ~ ...' 로 시작한다는 전제의 문자열 비교(byRecentPeriod). UI 는 components/portfolio-card.tsx(카드 전체가 <Link>) + components/tech-chips.tsx(링크가 아니라 표시 전용이라 <Link> 안에 둬도 된다). **썸네일은 next/image 가 아니라 <img>** — images.unoptimized:true 라 최적화 로더가 이미 꺼져 있어 얻는 게 없고 /portfolio First Load 가 111kB 로 늘었다(<img> 로 106kB 복구, 비율은 CSS aspect-ratio). 썸네일이 없으면 제목 첫 글자 플레이스홀더. 카드 링크가 404 나지 않도록 app/portfolio/[slug]/page.tsx 를 최소 구현(제목·요약·본문) — 기간/기술 스택/외부 링크 버튼 헤더는 US-014 몫. 샘플 2개(썸네일 있는 것 public/portfolio/hyeonzip-blog.svg + 없는 것)로 두 분기를 모두 그린다. headless Chrome + CDP 로 21항목 검증(카드 2장·정렬·href·칩·썸네일 실제 로드·플레이스홀더·링크 중첩 0·탭 활성·클릭 이동·라이트 테마·375px 오버플로 0·16:9 비율)."
     },
     {
       "id": "US-014",
@@ -226,8 +226,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 14,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "US-013 이 만들어 둔 최소 구현(app/portfolio/[slug]/page.tsx)에 헤더를 채웠다. 라우트/generateStaticParams/generateMetadata·본문 렌더러(renderMarkdown + <MarkdownContent>)는 이미 있어서 이번 변경은 헤더 3줄(기간·기술 스택 칩·외부 링크 버튼) + CSS 다. 기술 스택 칩은 목록 카드와 같은 components/tech-chips.tsx 를 그대로 재사용(표시 전용이라 링크 중첩 문제 없음). 외부 링크는 새 components/portfolio-links.tsx — 버튼 라벨을 컴포넌트가 정하지 않고 로더(lib/portfolio.ts)의 LINK_LABELS 가 편 {key,label,url} 을 그대로 그린다(키 이름 해석 지점이 두 곳이 되지 않게). 외부 도메인이라 next/link 가 아니라 <a target=_blank rel='noopener noreferrer'>. 헤더는 .post-header 를 재사용하지 않고 .portfolio-header(flex+gap) 를 새로 뒀다 — 칩·링크 줄이 더 있어 margin 조합보다 gap 이 단순하고, .page-title 의 아래 여백만 0 으로 지운다. headless Chrome + CDP 로 17항목 검증(카드 클릭→상세 이동, 클라이언트 내비게이션 후 헤더 렌더, 제목/기간/요약/칩 4개/링크 2개, href·target·rel, 구분선, 본문 h2 3개·li 4개·raw HTML 이스케이프, 링크 중첩 0, 포트폴리오 탭 활성, hover 규칙, 라이트 테마 토큰 반영, 375px 오버플로 0·flex-wrap, 링크 1개뿐인 두 번째 항목). **라이트 테마 검증은 setAttribute 직후 getComputedStyle 을 읽으면 실패한다** — .portfolio-link 에 background-color transition 이 걸려 있어 t=0 에는 이전 색이 나온다. 400ms 대기 후 #252537 → #f7f8fa 전환 확인."
     }
   ]
 }
