@@ -5,6 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { MarkdownPreview } from '@/components/markdown-preview';
 import { PublishPanel } from '@/components/publish-panel';
 import { TagInput } from '@/components/tag-input';
+import { caretIndexFromPoint, clipboardImages, useEditorImages } from '@/components/use-editor-images';
 import {
   EMPTY_DRAFT,
   clearDraft,
@@ -27,6 +28,11 @@ const SAVE_DELAY = 400;
 
 const SERIES_OPTIONS_ID = 'editor-series-options';
 
+/** 드래그 중인 게 파일인지. 텍스트 드래그에는 강조도 업로드도 걸지 않는다. */
+function hasFiles(transfer: DataTransfer | null): boolean {
+  return transfer ? Array.from(transfer.types).includes('Files') : false;
+}
+
 type PostEditorProps = {
   /** 기존 시리즈명 (datalist 자동완성 후보). 빌드 타임에 서버가 내려준다. */
   seriesOptions: string[];
@@ -45,6 +51,7 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
   const [draft, setDraft] = useState<PostDraft>(EMPTY_DRAFT);
   const [restored, setRestored] = useState(false);
   const [pane, setPane] = useState<Pane>('write');
+  const [dragging, setDragging] = useState(false);
 
   // 첫 렌더는 서버와 같은 빈 draft 여야 한다(hydration mismatch 방지).
   // 저장본은 마운트 후에 얹는다.
@@ -78,6 +85,47 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
   const updateSlug = useCallback((slug: string) => {
     setDraft((previous) => ({ ...previous, slug }));
   }, []);
+
+  // 이미지 업로드는 본문을 두 번(자리표시자 → 결과) 고치므로 함수형 갱신으로만 건드린다.
+  const setContent = useCallback((update: (previous: string) => string) => {
+    setDraft((previous) => ({ ...previous, content: update(previous.content) }));
+  }, []);
+
+  const { status: imageStatus, uploadImages, previewSources } = useEditorImages({ setContent });
+
+  const handleDragOver = useCallback((event: React.DragEvent<HTMLTextAreaElement>) => {
+    if (!hasFiles(event.dataTransfer)) return;
+    // 막지 않으면 브라우저가 파일을 그냥 열어버린다(drop 이벤트도 오지 않는다).
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setDragging(true);
+  }, []);
+
+  const handleDrop = useCallback(
+    (event: React.DragEvent<HTMLTextAreaElement>) => {
+      setDragging(false);
+      const files = Array.from(event.dataTransfer.files);
+      // 파일이 아닌 드래그(텍스트 등)는 기본 동작에 맡긴다.
+      if (files.length === 0) return;
+      event.preventDefault();
+      const textarea = event.currentTarget;
+      void uploadImages(files, caretIndexFromPoint(textarea, event.clientX, event.clientY));
+    },
+    [uploadImages],
+  );
+
+  const handlePaste = useCallback(
+    (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const images = clipboardImages(event.clipboardData);
+      // 이미지가 없으면(=평범한 텍스트 붙여넣기) 기본 동작을 그대로 둔다.
+      if (images.length === 0) return;
+      event.preventDefault();
+      const textarea = event.currentTarget;
+      // 붙여넣기의 삽입 위치는 드롭과 달리 좌표가 아니라 현재 커서다.
+      void uploadImages(images, textarea.selectionStart ?? textarea.value.length);
+    },
+    [uploadImages],
+  );
 
   const handleReset = useCallback(() => {
     if (!window.confirm('작성 중인 내용을 모두 지웁니다. 계속할까요?')) return;
@@ -155,13 +203,20 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
         </div>
 
         <p className="editor__status" role="status">
-          작성 중인 내용은 이 브라우저에 자동 저장됩니다.
+          작성 중인 내용은 이 브라우저에 자동 저장됩니다. 이미지는 본문에 끌어다 놓거나 붙여넣으면
+          첨부됩니다.
         </p>
 
         <button type="button" className="editor__reset" onClick={handleReset}>
           비우기
         </button>
       </div>
+
+      {imageStatus ? (
+        <p className="editor__notice" data-tone={imageStatus.tone} role="status">
+          {imageStatus.message}
+        </p>
+      ) : null}
 
       <div className="editor__split" data-pane={pane}>
         <textarea
@@ -171,11 +226,17 @@ export function PostEditor({ seriesOptions, tagOptions }: PostEditorProps) {
           placeholder="마크다운으로 작성하세요"
           aria-label="마크다운 본문"
           spellCheck={false}
+          data-dragging={dragging ? 'true' : undefined}
+          onDragOver={handleDragOver}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          onPaste={handlePaste}
         />
 
         <div className="editor__preview">
           {draft.title ? <h1 className="editor__preview-title">{draft.title}</h1> : null}
-          <MarkdownPreview source={previewSource} />
+          {/* 방금 올린 이미지는 배포 전이라 /images/… 가 404 다 — 로컬 사본으로 메운다. */}
+          <MarkdownPreview source={previewSource} srcOverrides={previewSources} />
         </div>
       </div>
     </div>

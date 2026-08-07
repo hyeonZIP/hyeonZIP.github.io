@@ -792,6 +792,112 @@ a.series-box__name:hover {
   color: var(--color-accent);
 }
 
+/* ── 블로그 2단 레이아웃 ──────────────────────────────────────
+   본문 우측에 사이드바를 붙이려면 부모(.site-main = --content-width)보다 넓어야 한다.
+   에디터(.editor)와 같은 방식이다: 폭을 직접 정하고 음수 margin-inline 으로 가운데 정렬을 유지한다.
+   기준을 --content-width 가 아니라 100%(= .site-main 의 패딩 안쪽 폭)로 잡아야
+   본문 칸이 글 상세(.site-main)와 같은 폭으로 남고 사이드바만큼만 넓어진다. */
+
+.blog-layout {
+  --blog-sidebar-width: 220px;
+  --blog-layout-width: min(
+    var(--wide-width),
+    calc(100% + var(--space-6) + var(--blog-sidebar-width)),
+    calc(100vw - 2 * var(--space-6))
+  );
+  width: var(--blog-layout-width);
+  margin-inline: calc((100% - var(--blog-layout-width)) / 2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.blog-layout__main {
+  flex: 1;
+  /* 코드블럭·긴 URL 이 본문 칸을 밀어내지 않게 (flex 기본 min-width: auto 무력화) */
+  min-width: 0;
+}
+
+.blog-layout > .blog-sidebar {
+  flex: 0 0 var(--blog-sidebar-width);
+}
+
+/* 태그·시리즈가 전부 비면 BlogSidebar 가 null 을 돌려준다 — 그때는 본문 폭 그대로 1단으로 둔다. */
+.blog-layout:not(:has(.blog-sidebar)) {
+  display: block;
+  width: auto;
+  margin-inline: 0;
+}
+
+/* 좁은 화면: 사이드바를 감추고 본문만 1단으로 (에디터와 같은 900px 경계) */
+@media (max-width: 900px) {
+  .blog-layout {
+    display: block;
+    width: auto;
+    margin-inline: 0;
+  }
+
+  .blog-layout > .blog-sidebar {
+    display: none;
+  }
+}
+
+/* ── 블로그 사이드바 ──────────────────────────────────────── */
+
+/* 내부 표현만 갖는다. 2단 배치와 좁은 화면 숨김은 페이지 레이아웃(.blog-layout)이 맡는다. */
+.blog-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.blog-sidebar__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+.blog-sidebar__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-sidebar__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.blog-sidebar__item:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-accent);
+}
+
+.blog-sidebar__label {
+  word-break: keep-all;
+}
+
+/* 개수 배지는 배경 없이 투명도로만 낮춘다 (.tag-chip__count 와 같은 이유). */
+.blog-sidebar__count {
+  flex-shrink: 0;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 기술 스택 칩 ─────────────────────────────────────────── */
 
 /* 태그 칩(.tag-chip)과 달리 링크가 아니라 표시 전용이라 중립적인 외곽선 칩으로 둔다. */
@@ -1606,6 +1712,31 @@ a.series-box__name:hover {
 .editor__source:focus-visible {
   outline: none;
   border-color: var(--color-accent);
+}
+
+/* 이미지 드래그가 본문 위에 올라와 있는 동안의 강조. focus 규칙 뒤에 와야 덮인다. */
+.editor__source[data-dragging='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+/* 이미지 업로드 진행·결과 안내. 발행 상태(.publish__status)와 같은 톤 규칙을 쓴다. */
+.editor__notice {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.editor__notice[data-tone='info'] {
+  color: var(--color-text-muted);
+}
+
+.editor__notice[data-tone='success'] {
+  color: var(--color-success);
+}
+
+.editor__notice[data-tone='error'] {
+  color: var(--color-danger);
 }
 
 .editor__preview {

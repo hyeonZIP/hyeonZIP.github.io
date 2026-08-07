@@ -1,233 +1,169 @@
 {
   "project": "hyeonZIP.github.io",
-  "branchName": "ralph/personal-blog",
-  "description": "GitHub Pages 기반 개인 블로그 - Next.js static export, Velog 스타일 마크다운 에디터(GitHub API 발행), Tag/Series 분류, Obsidian+Toss 디자인(다크모드 기본), Giscus 댓글, Supabase 조회수/좋아요, 포트폴리오 탭. 상세 요구사항: tasks/prd-personal-blog.md",
+  "branchName": "ralph/blog-enhancements",
+  "description": "블로그 기능 확장 - 에디터 이미지 첨부(드래그앤드롭/붙여넣기, GitHub Contents API 업로드, 동영상 제외), 블로그 전 뷰 우측 태그·시리즈 사이드바(글 개수 표시), 글쓰기 스킬 3종(회고/트러블슈팅/일상, 본문 마크다운만 생성). 상세 요구사항: tasks/prd-blog-enhancements.md",
   "userStories": [
     {
       "id": "US-001",
-      "title": "Next.js 프로젝트 스캐폴딩 + GitHub Pages 배포 파이프라인",
-      "description": "As a developer, I need a Next.js static-export project that auto-deploys to GitHub Pages so that all later features ship automatically.",
+      "title": "이미지 업로드 규칙 모듈 (lib/editor-images.ts)",
+      "description": "As a developer, I need pure image-upload rules (allowed types, path, encoding) in a standalone module so that they can be verified without the editor UI.",
       "acceptanceCriteria": [
-        "Next.js(App Router, TypeScript) 프로젝트가 저장소 루트에 생성되고 next.config에 output: 'export' 설정",
-        ".github/workflows/deploy.yml: main push 시 빌드 후 actions/deploy-pages로 GitHub Pages 배포",
-        "content/posts/, content/portfolio/ 디렉토리와 샘플 마크다운 파일 각 1개 존재 (frontmatter 포함: 포스트는 title/date/description/tags/series/seriesOrder, 포트폴리오는 title/summary/techStack/period)",
-        "npm run build 성공 및 out/ 디렉토리 생성",
-        "Typecheck passes"
+        "isAllowedImage: image/png, image/jpeg, image/gif, image/webp 만 허용 (동영상 등 나머지 전부 거부)",
+        "imageFilePath: public/images/{YYYY-MM-DD}-{slugify(원본이름)}-{충돌방지 접미사}.{확장자} 생성. slugify 는 lib/post-file.ts 의 것을 재사용 (중복 구현 금지)",
+        "imagePublicUrl: public/images/foo.png → /images/foo.png 변환",
+        "imageMarkdown: ![원본 파일명(확장자 제외)](publicUrl) 문자열 생성",
+        "base64 인코딩: File/ArrayBuffer 를 바이트 배열 기반으로 인코딩 (문자열 btoa 금지 — 바이너리에서 깨짐)",
+        "순수 함수를 node --experimental-strip-types 로 실행해 경로/URL/마크다운 출력이 위 규칙과 일치함을 확인",
+        "Typecheck passes",
+        "npm run lint && npm run build 통과"
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Next 15 + React 19, App Router. lint 스크립트는 next lint 대신 eslint . 사용. GitHub Pages Settings > Source 를 'GitHub Actions' 로 바꾸는 수동 1회 설정 필요 (README 문서화)."
+      "notes": "lib/editor-images.ts 신설. MIME→확장자 표가 허용 목록 단일 출처(hasOwnProperty 판정 — 'in' 은 toString 을 통과시킴), 확장자는 원본 파일명이 아니라 이 표에서 가져온다. date/suffix 는 주입 가능한 기본 인자라 검증에서 결과를 고정할 수 있다. /tmp 하네스(module.registerHooks 로 '@/' 별칭 매핑 + node 26 기본 타입 스트리핑)로 순수 함수 30여 건 단언 통과 — 허용/거부 타입, 한글·기호·무확장자 이름, 접미사 무작위성 200건, URL 변환, alt 의 []·개행 이스케이프, 0x8000 청크 경계를 넘는 바이너리와 PNG 헤더를 Buffer.toString('base64') 와 대조. typecheck/lint/build 통과. **US-002 주의**: putFile 은 평문을 받아 내부 TextEncoder 로 base64 하므로 이미지엔 base64 를 그대로 받는 경로를 lib/github.ts 에 열어야 한다."
     },
     {
       "id": "US-002",
-      "title": "전역 레이아웃(블로그/포트폴리오 탭) + 다크/라이트 테마 토글",
-      "description": "As a visitor, I want top navigation with blog/portfolio tabs and a theme toggle so that I can navigate and choose my preferred theme.",
+      "title": "에디터 드래그앤드롭 이미지 삽입",
+      "description": "As a writer, I want to drop an image file onto the editor textarea and have image markdown inserted at the drop position, uploaded via GitHub Contents API.",
       "acceptanceCriteria": [
-        "상단 헤더: 로고(hyeonZIP), '블로그'/'포트폴리오' 탭 링크, 테마 토글 버튼",
-        "현재 활성 탭이 시각적으로 구분됨",
-        "기본 테마는 다크모드, 토글 시 라이트모드 전환, 선택이 localStorage에 저장되어 재방문 시 유지",
-        "색상/간격은 CSS 변수 디자인 토큰으로 정의 (다크 배경 #1e1e2e 계열, 포인트 컬러 Toss 블루 #3182f6 계열)",
-        "head 인라인 스크립트로 hydration 전에 data-theme 적용되어 새로고침 시 테마 깜빡임 없음",
+        "textarea 에 이미지 드롭 시 드롭 좌표의 텍스트 위치에 삽입 (document.caretPositionFromPoint → caretRangeFromPoint 폴백 → 현재 커서)",
+        "드래그 오버 중 textarea 에 시각적 강조 표시 (--color-* 토큰 사용, 하드코딩 금지)",
+        "드롭 즉시 ![업로드 중: 파일명]() 플레이스홀더 삽입, putFile(lib/github.ts) 성공 시 ![이름](/images/…) 으로 치환",
+        "업로드 실패 시 플레이스홀더 제거 + 한국어 오류 표시 (lib/github.ts 의 GitHubError/메시지 변환 재사용, 컴포넌트가 HTTP 상태를 직접 해석하지 않음)",
+        "PAT 미설정 시 업로드 시도 없이 토큰 등록 안내 표시",
+        "허용 외 형식(동영상 포함) 드롭 시 삽입 없이 미지원 형식 안내",
+        "여러 파일 동시 드롭 시 순서대로 연속 삽입",
         "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        "npm run lint && npm run build 통과",
+        "Verify in browser using dev-browser skill (드롭 → 플레이스홀더 → 치환 흐름)"
       ],
       "priority": 2,
       "passes": true,
-      "notes": "블로그 탭 = '/', 포트폴리오 탭 = '/portfolio/'. 테마는 <html data-theme> + localStorage('hyeonzip-theme'), lib/theme.ts 가 단일 출처. 브라우저 자동화 도구가 없어 정적 출력(out/)으로만 검증 — 토글 클릭/localStorage 유지는 수동 확인 필요."
+      "notes": "`lib/github.ts` 에 `putBase64File`(이미 base64 인 내용을 그대로 PUT)을 열고 `putFile` 을 그 위의 평문 래퍼로 바꿨다. `lib/editor-images.ts` 에 순수 규칙 추가: `uploadingMarkdown`(자리표시자 — 삽입·치환 단일 출처) / `insertAt` / `replaceFirst`(첫 항목만, 없으면 원본 유지, `$&` 패턴 해석 회피) / `UNSUPPORTED_IMAGE_MESSAGE`. 업로드 흐름은 `components/use-editor-images.ts` 훅(`uploadImages(files, index)` + `caretIndexFromPoint`) 이고 US-003 이 그대로 재사용한다. 본문은 함수형 갱신만(`setContent`), 업로드는 순차(동시 커밋 충돌·동명 파일 치환 순서). CSS 는 `.editor__source[data-dragging]` + `.editor__notice[data-tone]`. 검증: /tmp 하네스로 순수 함수 단언(자리표시자 왕복·동명 파일 3장·경계 index) 통과, headless Chrome + CDP 로 실제 drop 이벤트 18/18 통과 — 드래그 강조(rgb(74,144,247) = --color-accent), PAT 미설정 시 요청 0건, video/mp4 거부, 자리표시자 → `![스크린샷 1](/images/2026-08-05-스크린샷-1-xxxxxx.png)` 치환, PUT 1건·main 브랜치·base64 가 원본 바이트와 일치, 3장 순서 유지, 401 시 자리표시자 제거 + '토큰이 유효하지 않습니다', 텍스트 드롭은 preventDefault 안 함. **US-004 주의**: 프리뷰의 `/images/…` 는 배포 전이라 깨진 이미지로 보인다(스크린샷으로 확인) — objectURL 로 메울 대상이다."
     },
     {
       "id": "US-003",
-      "title": "마크다운 렌더링 파이프라인 + macOS 스타일 코드블럭",
-      "description": "As a visitor, I want post content rendered from markdown with macOS-window-styled code blocks so that posts are pleasant to read.",
+      "title": "클립보드 이미지 붙여넣기",
+      "description": "As a writer, I want to paste a screenshot with Cmd+V and have it inserted at the cursor position using the same upload flow.",
       "acceptanceCriteria": [
-        "GFM(표, 체크리스트, 취소선) 지원 마크다운 → HTML 렌더링 컴포넌트 구현 (서버/클라이언트 양쪽에서 재사용 가능한 구조)",
-        "코드블럭 문법 하이라이팅 적용, 다크/라이트 테마 모두 대응",
-        "코드블럭 상단에 macOS 신호등 버튼 3개(빨강/노랑/초록) + 언어 라벨 타이틀바 표시",
-        "코드블럭에 복사 버튼: 클릭 시 클립보드 복사 및 '복사됨' 피드백 표시",
-        "샘플 포스트를 렌더링하는 데모 경로 또는 테스트로 확인 가능",
+        "paste 이벤트에서 클립보드에 이미지가 있으면 US-002 와 동일한 업로드·플레이스홀더·치환 흐름 (삽입 위치는 현재 커서)",
+        "파일명이 없거나 image.png 같은 기본값이면 pasted-{타임스탬프} 로 이름 생성",
+        "preventDefault 는 클립보드에 이미지가 있을 때만 — 텍스트 붙여넣기 기본 동작 방해 금지",
+        "업로드 로직은 US-002 와 같은 함수를 호출 (중복 구현 금지)",
         "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        "npm run lint && npm run build 통과",
+        "Verify in browser using dev-browser skill (붙여넣기 흐름)"
       ],
       "priority": 3,
       "passes": true,
-      "notes": "lib/markdown.ts 의 renderMarkdown() 이 단일 진입점(unified/remark-gfm/rehype-highlight + 커스텀 rehypeCodeWindow). 빌드 타임은 <MarkdownContent html>, 브라우저 실시간은 <MarkdownPreview source>. 데모 경로 /demo/markdown/ (US-004~005 완성 후 삭제 가능). 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증 — 복사 버튼 클릭 동작은 수동 확인 필요."
+      "notes": "`lib/editor-images.ts` 에 `pastedImageName(name, timestamp = Date.now())` 추가 — 이름이 없거나 브라우저 기본값(`image`/`clipboard`/`unknown`/`untitled`, 대소문자 무시)이면 `pasted-{타임스탬프}`, 사용자 파일명은 그대로 둔다. `components/use-editor-images.ts` 에 `clipboardImages(clipboard)` 추가(이미지만 걸러 이름 교체 — `File.name` 이 읽기 전용이라 `new File([file], name, {type})` 으로 다시 만든다). `components/post-editor.tsx` 는 `onPaste` 에서 결과가 비면 그대로 반환(=텍스트 붙여넣기 기본 동작 유지), 비어 있지 않을 때만 `preventDefault()` + US-002 와 **같은** `uploadImages(images, selectionStart)` 호출. 업로드 로직은 한 줄도 복제하지 않았다. 검증: `/tmp/editor-images-us003.mjs` 순수 함수 19건 통과, headless Chrome + CDP 로 실제 `ClipboardEvent` 발사 25/25 통과 — 텍스트/`video/mp4` 붙여넣기는 `defaultPrevented=false`·요청 0건·본문 무변경, PAT 미설정 시 자리표시자 없이 토큰 안내, 커서 index 3(`앞부분|\\n뒷부분`)에 자리표시자 삽입 → `![pasted-…](/images/2026-08-05-pasted-…-t3drjz.png)` 치환, PUT 1건·`branch: main`·base64 가 원본 PNG 바이트와 일치, `설계도.png` 는 이름 유지, 3장 순서 유지 + 확장자는 MIME 표(`.png/.jpg/.gif`), 401 시 자리표시자 제거 + '토큰이 유효하지 않습니다', 텍스트+이미지 혼합 클립보드는 이미지 경로. `/write` First Load 202kB 유지."
     },
     {
       "id": "US-004",
-      "title": "포스트 목록 페이지",
-      "description": "As a visitor, I want to browse all posts newest-first in the blog tab so that I can find recent writing.",
+      "title": "프리뷰에서 업로드 이미지 즉시 표시 (objectURL)",
+      "description": "As a writer, I want just-uploaded images to appear in the editor preview immediately, since /images/… is 404 until GitHub Pages deploys.",
       "acceptanceCriteria": [
-        "content/posts/*.md frontmatter를 빌드 타임에 읽어 목록 생성",
-        "포스트 카드에 제목, description, 날짜, 태그 칩 표시",
-        "date 기준 최신순 정렬",
-        "카드 클릭 시 /posts/[slug] 상세로 이동",
+        "업로드 성공 시 에디터가 {publicUrl → URL.createObjectURL(file)} 매핑을 state 로 유지, 언마운트 시 revokeObjectURL",
+        "MarkdownPreview 가 선택적 srcOverrides prop 을 받아 렌더된 HTML 의 <img src> 중 매핑된 것만 objectURL 로 교체",
+        "MarkdownContent(발행 글 렌더)는 변경하지 않음 — 에디터 프리뷰 전용",
+        "매핑에 없는 이미지 URL(기존 글/외부)은 그대로 렌더",
         "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        "npm run lint && npm run build 통과",
+        "Verify in browser using dev-browser skill (업로드 직후 프리뷰에 이미지 표시)"
       ],
       "priority": 4,
       "passes": true,
-      "notes": "lib/posts.ts 가 포스트 로딩 단일 진입점(getAllPostMeta/getAllPostSlugs/getPostBySlug/formatPostDate) — node:fs 사용이라 서버 전용. 카드는 components/post-card.tsx, 태그 칩은 링크 중첩을 피하려고 <Link> 바깥에 뒀다(US-006 에서 링크화). 정렬·시리즈 검증용 샘플 포스트 2개 추가. 카드 링크가 404 나지 않도록 app/posts/[slug]/page.tsx 를 최소 구현(제목·날짜·본문) — 태그/시리즈 내비게이션은 US-005 몫. 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증, hover/클릭 이동은 수동 확인 필요."
+      "notes": "`lib/editor-images.ts` 에 순수 규칙 `overrideImageSources(html, ImageSrcOverrides)` 추가 — 렌더된 HTML 의 `<img src>` 중 **매핑에 있는 것만** 바꾼다(태그 정규식 → 그 안의 `src=\"…\"` 만, 치환은 콜백이라 `$&` 가 패턴으로 해석되지 않음). **마크다운 렌더러가 URL 을 percent-encoding 하므로**(`/images/스크린샷….png` → `%EC%8A…`) 조회는 원본 키 + `decodeURI` 값 둘 다 본다. 매핑은 `components/use-editor-images.ts` 가 state(`previewSources`)로 들고, 만든 objectURL 은 ref 에 모아 **언마운트 때 전부 revoke**. `components/markdown-preview.tsx` 에 선택적 `srcOverrides` prop 추가(렌더 memo 와 치환 memo 를 분리해 업로드마다 마크다운을 다시 파싱하지 않음). `MarkdownContent` 는 손대지 않았다 — 발행 글 렌더는 이 규칙을 모른다. 검증: `/tmp/editor-images-us004.mjs` 순수 함수 11건 통과(빈 매핑 무변경, 매핑 밖 URL·`<a href>`·코드 스팬·빈 src 유지, 한글 percent-encoding, `$&` replacement, 깨진 인코딩 안전), `/tmp/us004-verify.mjs` headless Chrome + CDP 13/13 통과 — 드롭 → 자리표시자 → 치환 후 프리뷰 `<img src>` 가 `blob:` 이고 `naturalWidth > 0`, 매핑 밖 `/images/old.png` 는 그대로(로드 실패 = 배포 전 404 재현), 본문·발행 대상 문자열에는 `blob:` 이 새지 않음, 본문을 지웠다 다시 입력해도 매핑 유지, `/portfolio/` 로 클라이언트 내비게이션 시 `revokeObjectURL` 1건. `/write` First Load 202kB 유지."
     },
     {
       "id": "US-005",
-      "title": "포스트 상세 페이지 + 시리즈 내비게이션",
-      "description": "As a visitor, I want to read a full post with its tags and series navigation so that I can follow related content.",
+      "title": "태그·시리즈 사이드바 컴포넌트 (components/blog-sidebar.tsx)",
+      "description": "As a reader, I want a sidebar listing all tags and series with post counts, each linking to its filter view.",
       "acceptanceCriteria": [
-        "/posts/[slug] 경로가 generateStaticParams로 모든 포스트에 대해 정적 생성됨",
-        "제목, 날짜, 태그 칩, 본문(US-003 렌더러) 표시",
-        "시리즈 소속 글이면 시리즈 박스 표시: 시리즈명, 순번(예: 3/5), seriesOrder 기준 이전/다음 글 링크",
-        "태그 칩 클릭 시 해당 태그 필터 페이지로 이동",
+        "components/blog-sidebar.tsx 는 서버 컴포넌트 (클라이언트 훅 없음), tags: TagCount[] / series: SeriesSummary[] 를 props 로 받는 순수 표현 컴포넌트",
+        "lib/posts.ts 임포트 금지 — 타입·href 는 lib/tags.ts / lib/series.ts 에서만 임포트",
+        "태그 섹션: 태그명 + 사용 횟수 배지, 링크는 tagHref 사용",
+        "시리즈 섹션: 시리즈명 + 글 개수, 링크는 seriesHref 사용",
+        "props 의 기존 정렬(태그: 횟수 내림차순, 시리즈: 최근 업데이트순)을 그대로 사용, 컴포넌트에서 재정렬하지 않음",
+        "태그·시리즈가 비어 있으면 해당 섹션 미렌더",
+        "스타일은 --color-*/--space-*/--radius-* 토큰만 사용",
         "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        "npm run lint && npm run build 통과"
       ],
       "priority": 5,
       "passes": true,
-      "notes": "시리즈 내비게이션은 lib/posts.ts 의 getSeriesNavigation(slug) 이 계산한다(seriesOrder 오름차순, position/total/previous/next). UI 는 components/series-box.tsx. 태그 칩은 components/tag-chips.tsx 로 통일해 목록 카드·상세가 공유하고, 링크 주소는 lib/tags.ts 의 tagHref() → /tags/?tag=... 다. /tags/ 는 US-006 가 채울 자리라 지금은 전체 태그 + 전체 글만 보여주는 최소 구현(쿼리 필터링 없음). 브라우저 자동화 도구가 없어 out/ 마크업 grep 으로 검증."
+      "notes": "`components/blog-sidebar.tsx` 신설 — `{ tags: TagCount[]; series: SeriesSummary[] }` 만 받는 순수 표현 **서버 컴포넌트**('use client'·훅 없음). 임포트는 `@/lib/tags`(`tagHref`/`TagCount`) 와 `@/lib/series`(`seriesHref`/`SeriesSummary`) 뿐이라 `lib/posts.ts`(node:fs) 를 끌어들이지 않는다. 마크업은 `<aside class=\"blog-sidebar\">` > 섹션별 `h2.blog-sidebar__title` + `ul.blog-sidebar__list` > `a.blog-sidebar__item`(라벨 + 개수 배지). props 순서를 그대로 렌더하고 재정렬하지 않으며, 섹션은 비면 아예 안 그리고 **둘 다 비면 `null`**. `app/globals.css` 에 `.blog-sidebar*` 5개 규칙 추가(색·간격·라운드 전부 `--color-*`/`--space-*`/`--radius-*` 토큰). 배치(2단 레이아웃·900px 이하 숨김)는 US-006 의 `.blog-layout` 몫이라 여기엔 없다. 검증: 임시로 `app/page.tsx` 에 4가지 props 조합(정상/태그 빈 배열/시리즈 빈 배열/둘 다 빈 배열)을 붙여 빌드 → `out/index.html` 마크업 13건 단언 통과(섹션 미렌더 3종, 태그 순서·배지가 `/tags/` 클라우드와 동일, 시리즈 순서·개수가 `/series/` 목록과 동일, `tagHref`/`seriesHref` 링크 규칙 + 한글 percent-encoding + 공백 `%20`, `data-selected`/`aria-current` 없음) → 페이지 원복. headless Chrome + CDP 12건 통과(클래스 매칭·computed style 이 토큰값과 일치, 라이트 테마에서 색 전환, hover 시 accent/surface-hover, 사이드바 태그 클릭 → `/tags/?tag=…` 이동 + 해당 칩 선택 상태). 스크린샷 `/tmp/us005-sidebar.png`. typecheck/lint/build 통과, `/` First Load 107kB 유지(사이드바를 붙인 빌드에서도 동일 — 서버 컴포넌트라 클라이언트 JS 0)."
     },
     {
       "id": "US-006",
-      "title": "태그 전체 보기 + 태그 필터링",
-      "description": "As a visitor, I want to see all tags and filter posts by a selected tag so that I can explore by topic.",
+      "title": "블로그 3개 뷰에 사이드바 레이아웃 적용",
+      "description": "As a reader, I want the sidebar visible on all blog views (posts/tags/series) in the same position.",
       "acceptanceCriteria": [
-        "블로그 탭 내 태그 뷰에서 전체 태그를 사용 횟수와 함께 칩으로 표시",
-        "태그 선택 시 해당 태그의 포스트만 아래 목록에 필터링 표시",
-        "선택된 태그 시각적 강조, 재클릭 시 선택 해제",
-        "필터 상태가 URL(쿼리 파라미터)에 반영되어 새로고침 시 유지 (static export 호환 방식)",
+        "/, /tags/, /series/ 세 페이지 모두 본문 우측에 blog-sidebar 표시",
+        "데이터는 각 서버 페이지에서 getAllTags()/getAllSeries() 로 빌드 타임 계산 후 props 전달 (별도 JSON 파일 생성 금지)",
+        "2단 레이아웃은 --wide-width + 음수 margin-inline 패턴 재사용 (에디터와 동일)",
+        "900px 이하에서는 사이드바 숨김 (media query)",
+        "/tags/, /series/ 의 기존 <Suspense> 구조 유지 — 사이드바는 Suspense 경계 바깥의 정적 영역에 배치",
+        "사이드바에 현재 선택 항목 강조 없음 (서버 컴포넌트 유지를 위해 범위 제외)",
         "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        "npm run lint && npm run build 통과",
+        "Verify in browser using dev-browser skill (세 뷰 표시 + 900px 이하 숨김 확인)"
       ],
       "priority": 6,
       "passes": true,
-      "notes": "필터 상태는 URL 쿼리(`?tag=`)에만 둔다. static export 라 서버가 쿼리를 못 보므로 `useSearchParams()` 를 쓰는 클라이언트 컴포넌트(components/tag-filter.tsx)가 읽고, Next 요구사항인 `<Suspense>` 의 fallback 에는 '선택 없음' 상태의 같은 화면(components/tag-filter-view.tsx)을 서버 렌더해 정적 HTML 에도 전체 콘텐츠가 남게 했다. 선택/해제는 state 가 아니라 링크(선택된 칩 href = /tags/)라 새로고침·뒤로가기가 공짜. 칩은 components/tag-cloud.tsx(개수 배지 + data-selected). PostMeta/formatPostDate 를 lib/post-meta.ts 로 분리해 PostCard 가 클라이언트에서도 렌더되게 했다(lib/posts.ts 가 재수출). headless Chrome + CDP 로 클릭/재클릭 해제/새로고침 유지까지 실제 검증함."
+      "notes": "`components/blog-layout.tsx` 신설 — `{ tags, series, children }` 을 받아 `.blog-layout > (.blog-layout__main + BlogSidebar)` 를 그리는 순수 표현 **서버 컴포넌트**. 세 페이지(`app/page.tsx`/`app/tags/page.tsx`/`app/series/page.tsx`)가 각자 `Promise.all` 로 `getAllTags()`/`getAllSeries()` 를 불러 props 로 넘긴다(별도 JSON 파일 없음). `<Suspense>` 는 `children` 안에 있으므로 사이드바는 자동으로 경계 **바깥**의 정적 영역에 남는다(`out/tags/index.html` 에서 `<aside>` 가 `<!--/$-->` 뒤에 있고 어떤 경계 안에도 없음을 단언). CSS `.blog-layout` 은 에디터(`.editor`)와 같은 음수 `margin-inline` 패턴이되 기준이 `--content-width` 가 아니라 **`100%`**(= `.site-main` 패딩 안쪽 폭)다 — 처음엔 `--content-width` 로 잡았더니 본문 칸이 720 → 768 로 넓어져 글 상세와 폭이 어긋났다(검증에서 잡아 수정). 폭 = `min(--wide-width, 100% + --space-6 + 220px, 100vw - 2*--space-6)`. 사이드바가 `null` 일 때는 `:not(:has(.blog-sidebar))` 로 1단 복귀, `≤900px` 에서는 `display: none` + 1단(에디터와 같은 경계). 검증: `out/` 3개 페이지 마크업 단언(레이아웃 1개·사이드바 1개·항목 8건이 `/tags/`·`/series/` 순서와 일치, Suspense 경계 바깥), `/tmp/us006-verify.mjs` headless Chrome + CDP **58/58** — 1400px 에서 세 뷰 모두 2단(본문 720 + gap 32 + 사이드바 220 = 972, 뷰포트 가운데 정렬 `margin-left: -126px`, 사이드바가 본문 오른쪽·상단 정렬), 900/768/375px 에서 사이드바 `display:none` + `margin-left: 0`, 901px 경계에서는 2단 유지 + 폭이 `100vw-64` 로 축소, 모든 폭에서 가로 스크롤 없음, `<aside>` 를 지우면 `:has` 폴백으로 1단 + 본문 720 유지, 사이드바 시리즈 링크 클릭 → `/series/?series=…` 이동 + 그 뷰에도 사이드바 + 선택 강조. 스크린샷 `/tmp/us006-blog-sidebar.png`(2단), `/tmp/us006-narrow.png`(800px 1단). typecheck/lint/build 통과, First Load JS 변화 없음(`/` 107kB, `/tags` 108kB, `/series` 109kB — 서버 컴포넌트라 클라이언트 JS 0)."
     },
     {
       "id": "US-007",
-      "title": "시리즈별 포스트 보기",
-      "description": "As a visitor, I want to browse posts grouped by series so that I can read a series in order.",
+      "title": "회고 글쓰기 스킬 (.claude/skills/retro/)",
+      "description": "As a writer, I want a skill that turns my rough stream-of-thought into a retrospective body, keeping chronological flow and honest tone while adding structure.",
       "acceptanceCriteria": [
-        "블로그 탭 내 시리즈 뷰: 시리즈명, 포함 글 개수, 최근 업데이트일 표시",
-        "시리즈 선택 시 해당 시리즈 포스트가 seriesOrder 오름차순으로 나열됨",
-        "시리즈 미소속 글은 시리즈 뷰에 나타나지 않음",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        ".claude/skills/retro/SKILL.md 존재, frontmatter 에 name/description 포함",
+        "지시사항 명시: 출력은 본문 마크다운만 — frontmatter 없음, H1 없음(## 부터), 파일 저장·발행 안 함",
+        "지시사항 명시: 생각의 흐름을 시간순으로 유지, 소제목·문단으로 논리 구조만 다듬음 (사건 순서 재배열 금지)",
+        "지시사항 명시: 솔직한 1인칭 톤 보존 — 격식체 세탁·감정 표현 제거 금지",
+        "지시사항 명시: 입력에 없는 사실·감상 창작 금지, 맥락이 빈 지점은 <!-- TODO: 질문 --> 주석으로 표시",
+        "지시사항 명시: 배운 점/다음 액션 절은 제안하되 근거는 전부 입력에서만",
+        "지시사항 명시: raw HTML 이 이스케이프되는 렌더러 제약에 맞게 순수 마크다운 문법만 사용 (TODO 용 HTML 주석 제외)",
+        "샘플 러프 입력으로 스킬 지시대로 초안을 생성해 규칙(본문만/시간순/창작 없음) 준수 확인, 결과를 notes 에 기록",
+        "Typecheck passes"
       ],
       "priority": 7,
       "passes": true,
-      "notes": "/series/ 는 /tags/ 와 동일한 구조(빌드 타임 데이터 + `useSearchParams()` + `<Suspense fallback=선택 없음 화면>`). 시리즈 요약은 lib/posts.ts 의 getAllSeries() → { series, count, updatedAt } 최근 업데이트순. 시리즈 내부 정렬 규칙(bySeriesOrder/postsInSeries)은 클라이언트 필터가 정렬하므로 fs 비의존 lib/series.ts 로 옮겼고 lib/posts.ts 가 그걸 쓴다. 글 목록은 시리즈를 골랐을 때만 그려 시리즈 미소속 글이 어떤 상태에서도 안 나온다. 블로그 탭 안 보기 전환은 components/blog-views-nav.tsx(current prop, 서버 컴포넌트). 두 번째 시리즈 샘플 포스트 2개 추가. headless Chrome + CDP 로 클릭/재클릭 해제/새로고침 유지/상세→시리즈 링크까지 실제 검증함."
+      "notes": "`.claude/skills/retro/SKILL.md` 신설(frontmatter `name: retro` + description). 절 구성: 출력 계약(본문 마크다운만·frontmatter/H1 없음·`##` 부터·저장/발행 없음) → 편집 수위 표(daily < retro < troubleshoot) → 규칙 5개(시간순 유지·1인칭 톤 보존·창작 금지·마무리 절 제안·순수 마크다운) → 작업 순서 → 출력 예시 → 출력 전 체크리스트. **렌더러 동작을 실측해 반영**: `remarkRehype` 가 `allowDangerousHtml` 없이 돌아 raw HTML 은 이스케이프가 아니라 **통째로 버려진다**(`<div>보임?</div>` → `''`, `<br>` → 두 줄이 붙음) — 반대로 HTML 주석은 렌더 결과에서 사라지므로 `<!-- TODO: … -->` 가 독자에게 안 보이면서 원문에 남는 게 확인됐다(CLAUDE.md 의 '이스케이프된다' 서술을 이 실측대로 정정). 검증: 샘플 러프 메모(`/tmp/us007-input.md`, 반말·구어체·감정 표현·빈 맥락 포함)로 스킬 지시대로 초안을 만들고 `/tmp/us007-verify.mjs` 로 **49/49 통과** — SKILL.md 가 요구 규칙 15종을 명시, 초안에 frontmatter·H1 없음 + `##` 시작, HTML 주석 외 raw HTML 0건, `renderMarkdown()` 결과에 TODO·`&lt;` 없음 + `<h1>` 없음, 앵커 10개(6월→Notion→static export→이틀→localStorage→다크모드→인라인 스크립트→5개→배운→이미지 첨부)의 본문 순서가 입력과 동일, 소제목이 전부 입력에 있는 사용자 표현, 격식체(습니다/입니다) 유입 0건 + 어미(`했음`/`더라`/`정함`/`넘어감`)와 감정 표현(`하 진짜`/`찜찜`/`뿌듯했다`/`별로인 듯`) 보존, 영문·숫자 토큰과 한글 어간이 전부 입력에 존재(창작 0건), 문장 수 증식 없음. 첫 실행의 실패 2건은 (a) 소제목을 사건으로 센 순서 검사 → 본문 기준 + 소제목 출처 검사로 분리, (b) 소제목에 내가 넣은 연결어 `라는` → 입력 표현(`API 라우트를 못 쓴다는 걸 그때 알았다`)으로 교체해 해소. 코드 변경 없음 — typecheck/lint/build 통과, First Load JS 전부 동일(`/` 107kB, `/write` 202kB)."
     },
     {
       "id": "US-008",
-      "title": "분할 화면 마크다운 에디터 (/write)",
-      "description": "As the blog owner, I want a Velog-style split editor (markdown left, live preview right) so that I can write posts in the browser.",
+      "title": "트러블슈팅 글쓰기 스킬 (.claude/skills/troubleshoot/)",
+      "description": "As a writer, I want a skill that drafts troubleshooting posts in a fixed section structure (as-was → trigger → alternatives → tradeoffs → decision → results → insights).",
       "acceptanceCriteria": [
-        "/write 페이지: 좌측 마크다운 입력, 우측 실시간 프리뷰 분할 레이아웃",
-        "프리뷰는 포스트 상세와 동일한 렌더러(US-003) 사용",
-        "제목, 설명, 시리즈명, 시리즈 순번 입력 필드 제공",
-        "작성 내용이 localStorage에 자동 임시저장되어 새로고침 후에도 유지",
-        "좁은 화면(모바일)에서는 작성/프리뷰 탭 전환 방식으로 동작",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        ".claude/skills/troubleshoot/SKILL.md 존재, frontmatter 에 name/description 포함",
+        "생성 본문의 ## 절 구조 명시: 1) 기존 형태(As-Was) 2) 바꾸게 된 이유/계기 3) 검토한 대안 4) 트레이드오프 5) 최종 선택과 이유 6) 변화/개선 결과(입력에 수치가 있으면 포함) 7) 얻은 인사이트",
+        "지시사항 명시: 입력에 없는 절 내용은 창작하지 않고 <!-- TODO: 질문 --> 으로 남김 (예: 개선 수치 없으면 수치 질문)",
+        "지시사항 명시: 대안이 하나뿐이면 3·4절 병합 등 절을 기계적으로 강제하지 않고 자연스럽게 조정 가능",
+        "지시사항 명시: 출력은 본문 마크다운만 (frontmatter·H1 없음, 발행 없음), 순수 마크다운 문법만",
+        "샘플 입력으로 초안을 생성해 양식 준수 확인, 결과를 notes 에 기록",
+        "Typecheck passes"
       ],
       "priority": 8,
       "passes": true,
-      "notes": "임시저장 키·스키마는 lib/editor-draft.ts 단일 출처(DRAFT_STORAGE_KEY='hyeonzip-draft', PostDraft). localStorage 는 마운트 후에 읽고(hydration mismatch 방지) 복원 전에는 저장하지 않는다(빈 draft 가 저장본을 덮어씀). seriesOrder 는 입력 중 빈 값이 가능해 draft 에 문자열로 담는다 — 발행 시 숫자 변환. 프리뷰는 <MarkdownPreview source> 재사용 + useDeferredValue 로 파싱 지연. 좁은 화면 탭 전환은 state 가 아니라 CSS(.editor__split[data-pane] + @media 900px) — 넓은 화면에선 탭 state 가 무시된다. .editor 는 --wide-width + 음수 margin-inline 으로 본문 폭(768px)을 벗어난다. 서버 페이지는 기존 시리즈명만 datalist 후보로 내려준다. 헤더에 '글쓰기' 링크 추가(탭이 아니라 별도 pill) + 좁은 화면 헤더 줄바꿈 대응. headless Chrome + CDP 로 입력→프리뷰 갱신(표/체크리스트/코드블럭 ts)·새로고침 복원·375~1440px 레이아웃·모바일 탭 전환까지 실제 검증함."
+      "notes": "`.claude/skills/troubleshoot/SKILL.md` 신설(frontmatter `name: troubleshoot` + description). 절 구성: 출력 계약(`retro` 에서 그대로 복사 — 스킬은 자기완결) → 편집 수위 표(daily < retro < troubleshoot, 이 스킬이 가장 적극적) → **7절 구조**(1 기존에는 이랬다(As-Was) / 2 바꾸게 된 계기 / 3 검토한 대안 / 4 트레이드오프 / 5 최종 선택과 이유 / 6 무엇이 달라졌나(입력에 수치가 있으면 반드시 포함) / 7 얻은 인사이트 — 소제목 문구는 바꿔도 되지만 **순서와 역할은 고정**) → '양식을 기계적으로 강제하지 않는다'(대안 하나면 3·4절 병합, 1·2절 병합 허용, 단 **절을 통째로 지우는 건 금지** — 비면 TODO) → 규칙 5개(창작 금지 + 검토 안 한 대안 날조 금지 / 수치는 입력에 있는 것만·없으면 수치 TODO·정성적 표현은 유지 / 1인칭 톤 보존 / 코드는 고쳐 쓰지 않고 언어 붙은 코드블럭 / 순수 마크다운) → 작업 순서 → 출력 예시(3·4절 병합 + 수치 이관 + 빈 절 TODO 를 보여주는 예시) → 출력 전 체크리스트. 검증: **샘플 2개로 분기를 갈라** `/tmp/us008-verify.mjs` **86/86 통과** — A(대안 3개·수치·코드)는 7절 유지 + 6절에 `12건 → 1건` 그대로 + 코드가 입력 그대로 코드블럭 안에 + 없는 단점은 TODO, B(대안 1개·수치 없음)는 소제목 6개로 **3·4절 병합**(한 소제목이 역할 2개를 덮음) + 결과 절에 **창작된 숫자 0** + 수치 TODO + `깜빡임은 없어졌다` 유지. 공통으로 SKILL.md 가 요구 규칙 22종을 명시, frontmatter/H1 없음 + `##` 시작, HTML 주석 외 raw HTML 0건, `renderMarkdown()` 결과에 TODO·`&lt;`·`<h1>` 없음, 격식체 유입 0건 + 어미·판단 표현 보존, 영문·숫자·한글 어간이 전부 입력에 존재(창작 0건). 첫 실행 85/86 의 실패 1건은 **초안이 아니라 검사가 틀렸다**(입력은 마침표로·출력은 빈 줄로도 쪼개 비교 → 개조식 입력이 과소 집계). 허용치를 늘리지 않고 양쪽 분할 규칙을 맞춰 해결(22 vs 24). 코드 변경 없음 — typecheck/lint/build 통과, First Load JS 전부 동일(`/` 107kB, `/write` 202kB)."
     },
     {
       "id": "US-009",
-      "title": "태그 입력 자동완성",
-      "description": "As the blog owner, I want existing tags auto-suggested while typing so that I reuse tags instead of creating duplicates.",
+      "title": "일상 글쓰기 스킬 (.claude/skills/daily/)",
+      "description": "As a writer, I want a skill that only splits my own writing into sections and tidies paragraphs, without adding any content.",
       "acceptanceCriteria": [
-        "빌드 타임에 전체 태그 인덱스(태그명+사용 횟수) JSON 생성, 에디터에서 로드",
-        "태그 입력 시 기존 태그가 부분 매칭 드롭다운으로 자동완성 제안됨",
-        "입력 필드 아래에 기존 태그가 사용 횟수순 키워드 칩으로 상시 표시되고 클릭하면 태그로 추가됨",
-        "추가된 태그는 칩으로 표시, X로 제거 가능, 중복 추가 방지",
-        "기존에 없는 새 태그도 Enter로 추가 가능",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
+        ".claude/skills/daily/SKILL.md 존재, frontmatter 에 name/description 포함",
+        "지시사항 명시: 오직 사용자가 작성한 내용만 사용 — 문장 추가·감상 보태기·결론 창작 금지 (3종 중 가장 보수적인 편집 수위임을 명시)",
+        "지시사항 명시: 하는 일은 두 가지뿐 — ## 소제목으로 목차 구분 + 문단·맞춤법·문장 연결 다듬기",
+        "지시사항 명시: 출력은 본문 마크다운만 (frontmatter·H1 없음, 발행 없음), 순수 마크다운 문법만",
+        "샘플 입력으로 초안을 생성해 '입력에 없는 내용이 출력에 없다' 확인, 결과를 notes 에 기록",
+        "Typecheck passes"
       ],
       "priority": 9,
       "passes": true,
-      "notes": "태그 인덱스는 별도 JSON 파일 없이 `/write` 서버 페이지가 `getAllTags()` 결과({tag,count} 사용 횟수순)를 props 로 내려준다 — static export 에서 props 는 빌드 타임에 계산돼 페이지 payload 에 JSON 으로 박히므로(out/write/index.html 에서 확인) 결과가 같고 동기화 어긋남이 없다. UI 는 components/tag-input.tsx(선택 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩) 이고, 표기·중복·매칭 규칙은 fs 비의존 lib/tags.ts 단일 출처(normalizeTag/isSameTag/addTag/removeTag/suggestTags). 드롭다운은 <datalist> 가 아니라 직접 그렸다(브라우저별 매칭 차이 + 사용 횟수 표시). 하이라이트가 없을 때 Enter 는 입력값 그대로 추가한다 — 부분 매칭 후보가 새 태그 입력을 가로채지 않게 하는 핵심(NO_ACTIVE=-1). addTag 가 대소문자만 다른 입력을 기존 표기로 흡수한다(css → CSS). PostDraft 에 tags: string[] 추가 + parseDraft 정규화. headless Chrome + CDP 로 12항목 검증(부분 매칭 'ss'→CSS, ArrowDown+Enter, 새 태그 Enter, 중복·빈 값 차단, 칩 클릭 추가/disabled, 드롭다운 클릭, X 제거, 새로고침 복원, 비우기, 375px 오버플로 0)."
-    },
-    {
-      "id": "US-010",
-      "title": "GitHub API 발행",
-      "description": "As the blog owner, I want the publish button to commit the post to the GitHub repo via API so that the site redeploys automatically.",
-      "acceptanceCriteria": [
-        "PAT 입력 UI 제공, 토큰은 localStorage에 저장되어 재입력 불필요",
-        "발행 시 frontmatter(title/date/description/tags/series/seriesOrder) 자동 생성 후 GitHub Contents API(PUT /repos/{owner}/{repo}/contents/{path})로 content/posts/{slug}.md 커밋",
-        "slug는 제목 기반 자동 생성(공백→하이픈, 한글 허용)하되 수동 수정 가능",
-        "동일 slug 파일 존재 시 덮어쓰기 확인 후 진행(기존 글 수정, 기존 파일 sha 사용)",
-        "발행 성공/실패 피드백 표시, 토큰 무효 시 명확한 에러 메시지",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
-      ],
-      "priority": 10,
-      "passes": true,
-      "notes": "UI 는 components/publish-panel.tsx(slug + PAT + 발행 버튼 + 상태 메시지), 규칙은 두 모듈로 나눴다. lib/github.ts = 저장소 좌표(GITHUB_OWNER/REPO/BRANCH) + PAT 키(TOKEN_STORAGE_KEY='hyeonzip-github-token', read/write/clearToken) + getFileSha/putFile + 상태 코드→한국어 메시지(GitHubError/publishErrorMessage, fetch 예외까지 흡수). lib/post-file.ts = slugify/todayISO/buildPostFile/postFilePath 순수 함수. slug 는 draft.slug 가 비면 제목에서 자동 생성하므로 draft 에는 '수동으로 고쳤을 때만' 값이 남고 비우면 자동으로 돌아간다. frontmatter 는 date 를 따옴표로 감싸 문자열로(gray-matter 가 Date 로 파싱하는 걸 막는다), seriesOrder 는 숫자, series 가 비면 두 필드 생략 — node --experimental-strip-types 로 buildPostFile 을 돌려 gray-matter 파싱 결과가 lib/posts.ts 의 toPost 기대와 일치함을 확인했다. base64 는 TextEncoder 경유(btoa 단독은 한글이 깨진다). 덮어쓰기는 getFileSha 가 sha 를 줄 때만 confirm 후 그 sha 로 PUT. 실제 브라우저 검증: 잘못된 토큰으로 api.github.com 호출 → 401 한국어 메시지, fetch 스텁으로 덮어쓰기 취소/승인(sha 포함 PUT)/새 파일(sha 없는 PUT) + PUT body 디코드해 frontmatter 확인, 토큰·slug 새로고침 복원, 375px 오버플로 0."
-    },
-    {
-      "id": "US-011",
-      "title": "Giscus 댓글 연동",
-      "description": "As a visitor, I want to comment on posts with my GitHub account so that I can discuss the content.",
-      "acceptanceCriteria": [
-        "포스트 상세 페이지 하단에 Giscus 위젯 표시 (pathname 매핑)",
-        "사이트 테마 전환 시 Giscus 테마도 다크/라이트 동기화",
-        "Giscus 설정값(repo, repoId, category 등)은 설정 파일 한 곳에서 관리",
-        "저장소 Discussions 활성화 + giscus 앱 설치 절차를 README 또는 docs에 문서화",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
-      ],
-      "priority": 11,
-      "passes": true,
-      "notes": "설정은 lib/giscus.ts 단일 출처(GISCUS_CONFIG + giscusAttributes/giscusThemeMessage/isGiscusConfigured). 저장소 좌표는 lib/github.ts 의 GITHUB_OWNER/REPO 를 재사용한다. UI 는 components/comments.tsx — giscus 가 data-* 속성으로만 설정을 받아서 React 노드가 아니라 <script> 를 DOM 에 직접 넣는다. 매핑은 pathname(iframe src 의 term=posts/{slug}/ 로 확인). 테마 동기화는 테마 토글과 직접 연결하지 않고 MutationObserver 로 <html data-theme> 을 관찰해 iframe 에 postMessage(targetOrigin=https://giscus.app 고정). usePathname() 을 effect 의존성에 둬 클라이언트 내비게이션 시 위젯을 다시 만들고 cleanup 에서 replaceChildren() 로 이전 iframe 을 지운다. **repoId 는 실제 값(R_kgDOTlrufA, GitHub API 로 확인)을 넣었지만 categoryId 는 저장소 Discussions 가 아직 꺼져 있어 발급 불가** — 미설정 상태에서는 에러 iframe 대신 안내문을 그린다. Discussions 활성화 + giscus 앱 설치 + categoryId 입력 절차는 README '댓글 (Giscus)' 절에 문서화(코드로 자동화 불가한 수동 1회 설정). 검증: categoryId 를 임시로 채워 빌드한 뒤 headless Chrome + CDP 로 실제 giscus 위젯 로드(iframe src 의 repo/category/term/theme), 테마 토글 2회 → postMessage {giscus:{setConfig:{theme:'light'|'dark_dimmed'}}}, data-theme 외 속성 변경 시 메시지 없음, 시리즈 링크로 클라이언트 이동 시 term 갱신 + iframe 1개 유지, 375px 오버플로 0 확인 후 categoryId 를 다시 비우고 커밋했다."
-    },
-    {
-      "id": "US-012",
-      "title": "Supabase 조회수/좋아요",
-      "description": "As a visitor, I want to see view counts and like posts so that popular content is visible.",
-      "acceptanceCriteria": [
-        "Supabase 세팅 SQL 문서화: post_stats(slug pk, views, likes) 테이블 + increment_view/toggle_like RPC, RLS로 RPC 외 쓰기 차단",
-        "포스트 상세 진입 시 조회수 1 증가(클라이언트 RPC 호출), 상세에 조회수/좋아요 수 표시",
-        "포스트 목록 카드에 조회수 표시",
-        "좋아요 클릭 시 +1, 재클릭 시 취소(-1), localStorage로 브라우저당 1회 제한",
-        "Supabase 연결 실패/미설정 시에도 페이지 나머지 기능 정상 동작(카운트만 숨김)",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
-      ],
-      "priority": 12,
-      "passes": true,
-      "notes": "설정·요청은 lib/supabase.ts 단일 출처(SUPABASE_CONFIG{url,anonKey} + isSupabaseConfigured/requestStats/incrementView/toggleLike/formatCount). 미설정이면 요청을 아예 보내지 않고 카운트 UI 만 숨긴다(giscus 와 같은 '미설정 우선' 설계). **fetchStats 는 실패(null)와 기록 없음(빈 Map)을 구분한다** — 실패를 0 으로 접으면 오프라인에서 '조회 0' 이 진짜 값처럼 보인다(CDP 검증에서 잡았다). 목록 카드는 각자 requestStats(slug) 를 부르지만 queueMicrotask 배치로 `slug=in.(...)` 요청 1건이 된다. 쓰기는 RLS 로 막고 증감은 security definer RPC 두 개(increment_view/toggle_like)로만 — 테이블·정책·함수 SQL 은 README '조회수·좋아요 (Supabase)' 절이 단일 출처이고, docker postgres:16-alpine 에 그대로 적용해 RPC 동작(0 하한 포함)과 `set role anon` 의 insert/update/delete permission denied 까지 확인했다. 좋아요의 브라우저당 1회 제한은 localStorage(lib/post-likes.ts, 'hyeonzip-likes')이며 서버 카운트가 바뀐 뒤에만 기록한다. 상세 조회수 +1 은 components/post-stats-bar.tsx 마운트 시 1회(모듈 스코프 Set 으로 StrictMode 이중 effect·클라이언트 내비게이션 중복 방지), 카드 조회수는 components/post-views.tsx. 검증: 스텁 값으로 빌드 후 Page.addScriptToEvaluateOnNewDocument 로 fetch 를 가로채 19항목(RPC 1회·좋아요 토글·새로고침 복원·배치 요청·태그 뷰·reject/500 graceful·헤더·375px) 전부 확인하고, 값을 다시 비운 커밋 상태에서 supabase 요청 0건·카운트 미렌더를 재확인했다."
-    },
-    {
-      "id": "US-013",
-      "title": "포트폴리오 카드 목록",
-      "description": "As a visitor, I want to browse projects as a card grid in the portfolio tab so that I can see the owner's work at a glance.",
-      "acceptanceCriteria": [
-        "content/portfolio/*.md frontmatter(title, summary, techStack, period, thumbnail, links)를 읽어 카드 그리드 렌더링",
-        "카드에 썸네일(없으면 플레이스홀더), 제목, 한 줄 요약, 기술 스택 칩 표시",
-        "카드 클릭 시 /portfolio/[slug] 상세로 이동",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
-      ],
-      "priority": 13,
-      "passes": true,
-      "notes": "로딩은 lib/portfolio.ts 단일 진입점(getAllPortfolioMeta/getAllPortfolioSlugs/getPortfolioBySlug) — lib/posts.ts 와 같은 모양의 서버 전용 모듈. 포트폴리오엔 클라이언트 필터가 없어 post-meta 같은 타입 분리 모듈은 두지 않았다(필요해지면 그때 쪼개고 재수출). frontmatter 정규화: 빈 thumbnail → null, links 객체는 UI 가 키 이름을 모르게 {key,label,url} 배열로 편다(LINK_LABELS 가 표시 이름 단일 출처). 정렬은 period 내림차순 — period 가 'YYYY.MM ~ ...' 로 시작한다는 전제의 문자열 비교(byRecentPeriod). UI 는 components/portfolio-card.tsx(카드 전체가 <Link>) + components/tech-chips.tsx(링크가 아니라 표시 전용이라 <Link> 안에 둬도 된다). **썸네일은 next/image 가 아니라 <img>** — images.unoptimized:true 라 최적화 로더가 이미 꺼져 있어 얻는 게 없고 /portfolio First Load 가 111kB 로 늘었다(<img> 로 106kB 복구, 비율은 CSS aspect-ratio). 썸네일이 없으면 제목 첫 글자 플레이스홀더. 카드 링크가 404 나지 않도록 app/portfolio/[slug]/page.tsx 를 최소 구현(제목·요약·본문) — 기간/기술 스택/외부 링크 버튼 헤더는 US-014 몫. 샘플 2개(썸네일 있는 것 public/portfolio/hyeonzip-blog.svg + 없는 것)로 두 분기를 모두 그린다. headless Chrome + CDP 로 21항목 검증(카드 2장·정렬·href·칩·썸네일 실제 로드·플레이스홀더·링크 중첩 0·탭 활성·클릭 이동·라이트 테마·375px 오버플로 0·16:9 비율)."
-    },
-    {
-      "id": "US-014",
-      "title": "포트폴리오 상세 페이지",
-      "description": "As a visitor, I want a project detail page with description, tech stack, and links so that I can learn about each project.",
-      "acceptanceCriteria": [
-        "/portfolio/[slug] 경로가 generateStaticParams로 정적 생성됨",
-        "본문은 마크다운 렌더러(US-003) 재사용",
-        "상단에 제목, 기간, 기술 스택 칩, 외부 링크(GitHub/데모) 버튼 표시",
-        "Typecheck passes",
-        "Verify in browser using dev-browser skill"
-      ],
-      "priority": 14,
-      "passes": true,
-      "notes": "US-013 이 만들어 둔 최소 구현(app/portfolio/[slug]/page.tsx)에 헤더를 채웠다. 라우트/generateStaticParams/generateMetadata·본문 렌더러(renderMarkdown + <MarkdownContent>)는 이미 있어서 이번 변경은 헤더 3줄(기간·기술 스택 칩·외부 링크 버튼) + CSS 다. 기술 스택 칩은 목록 카드와 같은 components/tech-chips.tsx 를 그대로 재사용(표시 전용이라 링크 중첩 문제 없음). 외부 링크는 새 components/portfolio-links.tsx — 버튼 라벨을 컴포넌트가 정하지 않고 로더(lib/portfolio.ts)의 LINK_LABELS 가 편 {key,label,url} 을 그대로 그린다(키 이름 해석 지점이 두 곳이 되지 않게). 외부 도메인이라 next/link 가 아니라 <a target=_blank rel='noopener noreferrer'>. 헤더는 .post-header 를 재사용하지 않고 .portfolio-header(flex+gap) 를 새로 뒀다 — 칩·링크 줄이 더 있어 margin 조합보다 gap 이 단순하고, .page-title 의 아래 여백만 0 으로 지운다. headless Chrome + CDP 로 17항목 검증(카드 클릭→상세 이동, 클라이언트 내비게이션 후 헤더 렌더, 제목/기간/요약/칩 4개/링크 2개, href·target·rel, 구분선, 본문 h2 3개·li 4개·raw HTML 이스케이프, 링크 중첩 0, 포트폴리오 탭 활성, hover 규칙, 라이트 테마 토큰 반영, 375px 오버플로 0·flex-wrap, 링크 1개뿐인 두 번째 항목). **라이트 테마 검증은 setAttribute 직후 getComputedStyle 을 읽으면 실패한다** — .portfolio-link 에 background-color transition 이 걸려 있어 t=0 에는 이전 색이 나온다. 400ms 대기 후 #252537 → #f7f8fa 전환 확인."
+      "notes": "`.claude/skills/daily/SKILL.md` 신설(frontmatter `name: daily` + description). 구성: 출력 계약(`retro`/`troubleshoot` 에서 그대로 복사 — 스킬은 자기완결) → 편집 수위 표(**가장 보수적**임을 명시하고 `retro` 의 '마무리 절 제안' 과 `troubleshoot` 의 '양식 배치' 는 **이 스킬에 없다** 고 못 박음) → **'하는 일은 두 가지뿐'**(1 `##` 소제목으로 목차 구분 / 2 문단·맞춤법·문장 연결 다듬기) + **'하지 않는 것'**(문장 추가 금지·감상 보태기 금지·결론 창작 금지·마무리 절/배운 점 제안 금지·순서 재배열 금지·양식 배치 금지) → 규칙 5개(사용자가 쓴 내용만 — 출력의 모든 문장이 입력의 어느 문장에서 왔는지 짚을 수 있어야 하고 TODO 는 독자가 못 따라갈 때만 남발 없이 / 소제목도 그 절 안의 사용자 표현에서 / 1인칭 톤 보존 / 다듬기의 경계 — 맞춤법·문장 쪼개기는 되고 어휘 고급화·요약·문어체 전환은 금지 / 순수 마크다운) → 작업 순서 8단계(7번이 '입력에 없는 문장이 있는지 대조') → 출력 예시 → 출력 전 체크리스트 9개. 검증: 샘플 구어체 일상 메모(`/tmp/us009-input.md` — 마침표 없음·띄어쓰기 흐트러짐·감정 표현·맥락 빈 지점 '그 얘기'·마무리 없이 '11시쯤 누웠다' 로 끝남)로 초안을 만들고 `/tmp/us009-verify.mjs` **70/70 통과** — SKILL.md 가 요구 규칙 28종을 명시, frontmatter/H1 없음 + `##` 시작 + 소제목 6개, HTML 주석 외 raw HTML 0건 + 주석 1건이 답할 수 있는 질문, `renderMarkdown()` 결과에 TODO·`&lt;`·`<h1>` 없음, 앵커 13개 순서가 입력과 동일, 소제목이 전부 **그 절 안의** 사용자 표현, 격식체 유입 0건 + 어미(`일어남`/`시킴`/`않음`/`모르겠음`/`더라`/`고쳤음`/`반 함`)와 감정 표현(`하.`/`진짜 왜 하는지`/`좀 놀랐음`/`어쩔 수 없지`/`어이없다`) 보존, 영문·숫자·한글 어간이 전부 입력에 존재, **본문 글자 수 304 = 304**(공백·문장부호 제외 — 창작 0), 마지막 문장이 입력의 마지막 줄 그대로, 입력에 없는 마무리 절 없음. 첫 실행 66/70 의 실패 4건은 **전부 검사가 틀렸다**(`**` 강조 때문에 정규식 불일치 / 문장 수 비교가 마침표 없는 구어체 입력에서 5 vs 20 / 마지막 문장을 입력의 '블록' 과 비교 / '메일 정리하고' 의 `정리` 를 마무리 절로 오탐) — 초안은 손대지 않고 측정을 고쳤다. **하네스가 허술해서 통과한 게 아님을 변이 5종으로 확인**: 마무리 절 창작 8건 / 감상 문장 1개 추가 4건(글자 수 비율 1.043) / 격식체 세탁 3건 / `<br>` 2건 / 절 순서 뒤집기 1건이 각각 실패로 잡혔다. 코드 변경 없음 — typecheck/lint/build 통과, First Load JS 전부 동일(`/` 107kB, `/tags` 108kB, `/series` 109kB, `/write` 202kB)."
     }
   ]
 }

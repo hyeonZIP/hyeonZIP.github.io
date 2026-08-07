@@ -53,7 +53,8 @@ state 는 hydration 이후에나 맞춰져서 첫 페인트에 깜빡인다.
 fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에서 호출할 수 있다.
 
 - **빌드 타임 렌더 페이지**: 서버 컴포넌트에서 `renderMarkdown()` 을 호출하고 `<MarkdownContent html={...} />` 에 넘긴다
-- **브라우저 실시간 렌더**(에디터 프리뷰): `<MarkdownPreview source={...} />`. 이 경로만 파서가 클라이언트 번들에 포함된다
+- **브라우저 실시간 렌더**(에디터 프리뷰): `<MarkdownPreview source={...} />`. 이 경로만 파서가 클라이언트 번들에 포함된다.
+  선택적 `srcOverrides` 로 이미지 src 만 갈아끼울 수 있다(방금 올린 이미지 — '이미지 첨부 규칙' 절 참고)
 
 `MarkdownContent` 는 클라이언트 컴포넌트지만 **`lib/markdown.ts` 를 임포트하면 안 된다** —
 임포트하는 순간 unified/highlight.js 전체(~90kB)가 클라이언트 번들에 끌려온다.
@@ -63,7 +64,11 @@ fs 등 Node 전용 API 를 쓰지 않아 빌드 타임·브라우저 양쪽에�
 복사 버튼은 React 노드가 아니다. 클릭은 `MarkdownContent` 의 **이벤트 위임**(`[data-copy]`)으로 처리하고
 라벨은 DOM 을 직접 갱신한다. 마크업 클래스명을 바꾸면 이 핸들러도 같이 고쳐야 한다.
 
-`remark-raw` 를 쓰지 않으므로 마크다운 안의 raw HTML 은 이스케이프된다(에디터 입력 XSS 방지). 의도된 동작이다.
+`remark-raw` 를 쓰지 않으므로 마크다운 안의 raw HTML 은 **이스케이프가 아니라 통째로 버려진다**(에디터 입력 XSS 방지). 의도된 동작이다.
+`<div>본문</div>` 은 태그뿐 아니라 **안의 글자까지 사라지고**, `<br>` 도 사라져 두 줄이 붙는다 —
+raw HTML 을 내보내는 코드(글쓰기 스킬 등)를 만들 때 "escape 되어 보이겠지" 로 착각하지 말 것.
+거꾸로 **HTML 주석(`<!-- … -->`)은 렌더 결과에서 완전히 사라져** 독자에게 안 보이면서 마크다운 원문에는 남는다.
+글쓰기 스킬의 `<!-- TODO: … -->` 가 이 성질을 쓴다.
 문법 하이라이팅 색은 `--code-*` CSS 변수로 테마별 정의 → highlight.js 의 `.hljs-*` 클래스에 매핑돼 있다.
 
 ## URL 쿼리로 만드는 필터 UI
@@ -89,6 +94,21 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 활성 항목을 `usePathname()` 이 아니라 **`current` prop** 으로 받아 서버 컴포넌트로 남겼다 —
 보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
 `VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
+
+블로그 뷰 우측의 태그·시리즈 목록은 `components/blog-sidebar.tsx` 다. `tags`/`series` 만 받는
+**순수 표현 서버 컴포넌트**라 세 뷰에 모두 붙여도 클라이언트 번들이 늘지 않는다(`/` First Load 107kB 유지).
+**현재 선택 항목을 강조하지 않는 게 의도**다 — `useSearchParams()` 를 쓰는 순간 클라이언트 컴포넌트가 되고,
+그러면 `lib/posts.ts` 를 임포트할 수 없다는 제약까지 따라온다(타입·href 는 `lib/tags.ts`/`lib/series.ts` 에서만 가져온다).
+정렬은 `getAllTags()`/`getAllSeries()` 가 준 순서를 그대로 쓰고 **컴포넌트에서 다시 정렬하지 않는다** — 정렬 규칙의 출처를 하나로 유지한다.
+
+세 뷰에 사이드바를 붙이는 2단 배치는 `components/blog-layout.tsx`(+ `.blog-layout` CSS) 한 곳에만 있다.
+**새 블로그 뷰를 만들면 페이지에서 `getAllTags()`/`getAllSeries()` 를 불러 `<BlogLayout>` 으로 감싸기만 하면 된다**
+(별도 JSON 인덱스를 만들지 말 것 — props 가 빌드 타임에 계산된다).
+`/tags/`·`/series/` 는 `<Suspense>` 가 `children` 안에 들어가므로 사이드바가 자동으로 경계 **바깥**에 남는다.
+폭은 에디터(`.editor`)와 같은 음수 `margin-inline` 패턴인데 기준이 `--content-width` 가 아니라 **`100%`** 다 —
+`.site-main` 의 패딩 안쪽 폭을 그대로 본문 칸으로 쓰고 사이드바 폭만큼만 넓어져야 글 상세와 본문 폭이 어긋나지 않는다.
+사이드바가 `null` 일 때(태그·시리즈가 전부 빔)의 1단 복귀는 `:not(:has(.blog-sidebar))` 가 맡는다 —
+"둘 다 비면 안 그린다" 는 규칙이 컴포넌트에만 남게 하려는 것이다. 좁은 화면(≤900px) 숨김은 에디터와 같은 경계다.
 
 헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
 `.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
@@ -140,6 +160,55 @@ UI 는 `components/publish-panel.tsx` 이고 규칙은 두 모듈로 나뉘어 �
 - 덮어쓰기는 `getFileSha()` 가 sha 를 돌려줬을 때만 확인을 띄우고, 그 sha 를 PUT 에 실어 보낸다(없으면 새 글).
 - 본문은 UTF-8 → base64 로 인코딩한다. `btoa(content)` 는 한글에서 깨지므로 `TextEncoder` 를 거칠 것.
 - PAT 는 이 브라우저의 localStorage 에만 있다. 발급 절차와 주의사항은 README 에 있다.
+
+## 이미지 첨부 규칙 (lib/editor-images.ts)
+
+에디터에 붙인 이미지를 저장소에 올릴 때의 순수 규칙이 여기 모여 있다
+(`IMAGES_CONTENT_DIR` / `ALLOWED_IMAGE_TYPES` / `UNSUPPORTED_IMAGE_MESSAGE` / `isAllowedImage` /
+`imageFilePath` / `imagePublicUrl` / `imageMarkdown` / `uploadingMarkdown` / `pastedImageName` / `insertAt` /
+`replaceFirst` / `overrideImageSources` / `encodeBase64` / `fileToBase64`).
+`lib/post-file.ts` 와 같은 급의 fs·네트워크 비의존 모듈이라 단독 실행으로 확인할 수 있다.
+
+- **허용 목록의 단일 출처는 모듈 안의 MIME → 확장자 표**다. 새 형식을 지원하려면 표에만 추가한다.
+  판정은 `in` 이 아니라 자기 속성만 본다(`'toString'` 이 통과하면 안 된다).
+- **확장자는 원본 파일명이 아니라 MIME 표에서 가져온다** — 클립보드 이미지는 이름이 없을 수 있고,
+  `.jpeg`/`.JPG` 표기가 갈라지는 것도 막는다. slug 는 발행과 같은 `slugify` 를 쓴다(재구현 금지).
+- **바이너리 base64 는 반드시 바이트 배열을 거친다.** `lib/github.ts` 의 `toBase64` 는 `TextEncoder` 기반
+  (UTF-8 문자열 전용)이라 이미지에 쓰면 깨진다. 그래서 전송은 `putFile` 이 아니라
+  **`putBase64File`**(이미 인코딩된 내용을 그대로 PUT) 을 쓴다 — `putFile` 은 그 위에 평문 래퍼로 얹혀 있다.
+- 이미지는 리사이즈·압축 없이 원본 그대로 커밋한다. 커밋된 직후에는 Pages 배포 전이라 `/images/…` 가 404 다 —
+  그래서 **에디터 프리뷰만** `overrideImageSources(html, 매핑)` 로 `<img src>` 를 objectURL 로 갈아끼운다
+  (본문·발행 파일은 `/images/…` 그대로다. `MarkdownContent` 는 손대지 않는다 — 발행 글 렌더는 이 규칙을 모른다).
+- **매핑 조회는 원본 키와 `decodeURI` 한 값 둘 다 본다.** 마크다운 렌더러가 URL 을 percent-encoding 해서
+  `/images/스크린샷….png` 가 HTML 에서는 `%EC%8A…` 로 나온다 — 한글 파일명이 전부 여기서 어긋난다.
+
+### 첨부 UI (components/use-editor-images.ts)
+
+드롭·붙여넣기가 **같은 `uploadImages(files, index)`** 를 부르도록 훅으로 뺐다(React 의존이라 `lib/` 이 아니다).
+`components/post-editor.tsx` 는 이벤트와 좌표만 넘기고 업로드 흐름을 알지 못한다.
+
+- **자리표시자는 삽입·치환이 같은 함수(`uploadingMarkdown`)를 보게 한다.** 성공하면 `imageMarkdown` 으로,
+  실패하면 빈 문자열로 `replaceFirst` 한다. 없으면 원본을 그대로 두는 게 규칙이다 —
+  업로드 도중 사용자가 지운 자리표시자를 본문 끝에 되살리면 안 된다.
+- **본문 갱신은 값이 아니라 함수형 갱신만 받는다**(`setContent((previous) => …)`). 업로드 중에도 타이핑이 계속되므로
+  드롭 시점의 본문을 캡처해 쓰면 그사이 입력이 날아간다.
+- **업로드는 순차적으로** 한다. 같은 브랜치에 동시 커밋하면 충돌이 나고, 이름이 같은 파일이 여러 장이면
+  자리표시자 문자열도 같아져 '첫 번째 항목 치환' 순서가 어긋난다.
+- 토큰이 없으면 **자리표시자도 넣지 않는다**(치환할 업로드가 없다). 허용 외 형식도 삽입 없이 안내만.
+- 드롭 위치는 `caretIndexFromPoint`(표준 `caretPositionFromPoint` → WebKit `caretRangeFromPoint` → 현재 커서),
+  붙여넣기는 `selectionStart`. **좌표가 뷰포트 밖이면 두 API 가 `null` 을 주므로** 폴백이 필수다
+  (headless 검증에서도 그대로 재현된다).
+- **붙여넣기의 `preventDefault()` 는 클립보드에 이미지가 있을 때만** 한다. 그래서 `clipboardImages()` 가
+  먼저 이미지를 걸러내고 **호출부는 결과가 비었는지로 판단**한다 — 텍스트·허용 외 파일은 기본 동작에 맡긴다
+  (허용 외 형식 안내는 드롭에만 있다. 붙여넣기에서 안내하려면 막지 않고 알려야 한다).
+- **클립보드 이미지의 이름은 `pastedImageName` 으로 갈아끼운다**(`image.png`·무명 → `pasted-{타임스탬프}`).
+  `File.name` 은 읽기 전용이라 `new File([file], name, { type })` 으로 새로 만든다(Blob 참조라 복사가 아니다).
+- `onDragOver` 에서 `preventDefault()` 를 하지 않으면 브라우저가 파일을 열어버리고 `drop` 이벤트 자체가 오지 않는다.
+  파일이 아닌 드래그(`dataTransfer.types` 에 `'Files'` 없음)는 기본 동작에 맡길 것.
+- **프리뷰용 objectURL 매핑(`previewSources`)도 이 훅이 들고 있다.** 업로드가 성공한 파일만
+  `{공개 URL → objectURL}` 로 쌓고 **언마운트 때 전부 `revokeObjectURL`** 한다(목록은 state 가 아니라 ref —
+  cleanup 은 마운트 때 건 effect 라 최신 값을 봐야 한다). `post-editor.tsx` 는 이걸 `MarkdownPreview` 에
+  `srcOverrides` 로 넘기기만 한다.
 
 ## 댓글 (Giscus)
 
@@ -226,6 +295,39 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
   외부 도메인이라 `next/link` 가 아니라 `<a target="_blank" rel="noopener noreferrer">` 다.
 - 상세 헤더는 `.post-header` 가 아니라 `.portfolio-header`(flex + gap)다. 칩·링크 줄이 더 있어서
   `.page-title` 의 아래 여백을 `.portfolio-header .page-title` 에서 0 으로 지운다.
+
+## 글쓰기 스킬 (.claude/skills/)
+
+러프한 메모를 **블로그 본문 마크다운 초안**으로 바꾸는 Claude Code 프로젝트 스킬을 저장소에 커밋해 둔다
+(`.claude/skills/<이름>/SKILL.md`, frontmatter 는 `name`(= 디렉토리명) + `description`).
+`retro`(회고) 가 레퍼런스이고 `troubleshoot`·`daily` 도 **같은 출력 계약**을 따른다.
+
+- **출력 계약은 세 스킬이 동일하다**: 본문 마크다운만 — frontmatter 없음, H1 없음(`##` 부터),
+  파일 저장·발행 없음(결과를 대화에 출력하면 사용자가 `/write` 에 붙여넣는다).
+  새 스킬을 추가하면 이 계약 문단을 그대로 복사할 것 — 스킬 파일은 서로를 참조하지 않고 **자기완결**이어야 한다.
+- **창작 금지가 공통 규칙**이고, 빈 맥락은 지어내지 말고 `<!-- TODO: 질문 -->` 으로 남긴다.
+  렌더러가 HTML 주석을 **버리기** 때문에(위 '마크다운 렌더링' 절) 독자에게는 안 보이고 에디터 원문에만 남는다.
+  같은 이유로 스킬 출력은 **순수 마크다운 문법만** 써야 한다 — raw HTML 은 안의 글자까지 사라진다.
+- 편집 수위가 스킬마다 다르다: `daily`(소제목 + 문단 정돈만) < `retro`(+ 마무리 절 제안) <
+  `troubleshoot`(+ 고정 7절 양식). 새 스킬은 이 축의 어디인지 SKILL.md 에 적을 것.
+  **수위가 낮은 스킬은 "안 하는 일" 을 명시적으로 적어야 한다** — `daily` 가 `retro` 의 마무리 절 제안과
+  `troubleshoot` 의 양식 배치를 **하지 않는다**고 못 박지 않으면, 상위 스킬의 습관(끝에 소감 한 줄 붙이기)이
+  그대로 새어 들어온다. 수위 표만으로는 부족하다.
+- **양식이 고정된 스킬(`troubleshoot`)은 병합 규칙을 같이 적는다.** 7절(기존 → 계기 → 대안 → 트레이드오프 →
+  선택 → 결과 → 인사이트)은 뼈대지 검사표가 아니라서, 대안이 하나뿐이면 3·4절을 합치는 식의 조정을
+  허용해야 한다(안 적으면 한 줄짜리 빈 절이 양산된다). 대신 **절을 통째로 지우는 것은 막고** TODO 로 물리게 한다.
+- **스킬은 코드가 아니라 문서라 typecheck/lint/build 가 잡아주지 않는다.** 수용 기준의 "샘플 입력으로 확인" 은
+  `/tmp` 하네스로 기계 검증할 수 있다: 출력에서 frontmatter/H1 부재·`##` 시작·raw HTML 부재를 단언하고,
+  `renderMarkdown()` 에 통과시켜 TODO 가 안 보이는지 보고, 영문·숫자 토큰이 전부 입력에 있는지로 창작 여부를 잡는다.
+  **고정 양식 스킬은 소제목이 사용자 표현이 아니므로**(양식이 준 라벨) 창작 검사에서 소제목을 빼고 본문만 볼 것 —
+  대신 소제목은 '선언된 절 역할을 순서대로 덮는가' 로 따로 단언한다(병합된 소제목은 역할 2개를 덮는다).
+- **'내용 증식' 은 문장 수가 아니라 공백·문장부호를 뺀 본문 글자 수로 잰다.** 구어체 메모는 마침표가 거의 없어
+  문장 수로 비교하면 입력이 과소 집계되고, 문장 쪼개기·마침표 붙이기는 어차피 스킬이 허용하는 편집이다.
+  글자 수는 띄어쓰기 교정·문장 분리에 흔들리지 않으면서 문장을 하나 지어내면 바로 늘어난다
+  (`daily` 검증은 304 = 304 로 정확히 맞았고, 감상 한 문장을 넣자 1.043 으로 걸렸다).
+- **하네스는 통과시키고 끝내지 말고 일부러 규칙을 어긴 변이본으로 되돌려 볼 것.** 마무리 절 창작·감상 한 문장
+  추가·격식체 세탁·raw HTML·절 순서 뒤집기를 각각 넣어 실패하는지 보면, 통과가 "검사가 허술해서" 인지
+  아닌지가 갈린다(`daily` 는 5종 변이가 각각 8/4/3/2/1건을 띄웠다).
 
 ## npm audit
 
