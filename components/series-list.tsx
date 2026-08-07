@@ -19,7 +19,7 @@ export function SeriesList({
   if (series.length === 0) return null;
 
   return (
-    <ul className="series-list" aria-label="전체 시리즈">
+    <ul className="series-list" aria-label="전체 Series">
       {series.map(({ series: name, count, updatedAt }) => {
         const selected = name === selectedSeries;
 

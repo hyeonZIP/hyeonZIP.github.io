@@ -8,9 +8,9 @@ export function SeriesBox({ navigation }: { navigation: SeriesNavigation }) {
   const { series, position, total, previous, next } = navigation;
 
   return (
-    <nav className="series-box" aria-label={`시리즈: ${series}`}>
+    <nav className="series-box" aria-label={`Series: ${series}`}>
       <p className="series-box__head">
-        <span className="series-box__label">시리즈</span>
+        <span className="series-box__label">Series</span>
         {/* 시리즈명을 누르면 시리즈 뷰에서 전체 순서를 볼 수 있다. */}
         <Link href={seriesHref(series)} className="series-box__name">
           {series}

@@ -11,8 +11,11 @@ import type { PostDraft } from '@/lib/editor-draft';
 /** 저장소에서 글이 사는 디렉토리. 파일명이 곧 slug 다. */
 export const POSTS_CONTENT_DIR = 'content/posts';
 
-/** 발행에 필요한 draft 필드. slug 는 파일 경로라 따로 다룬다. */
-export type PostFileFields = Omit<PostDraft, 'slug'>;
+/**
+ * 발행에 필요한 draft 필드. slug 는 파일 경로라 따로 다루고,
+ * `id`/`updatedAt` 은 목록 관리용이라 **frontmatter 로 나가면 안 되므로** 타입에서 뺀다.
+ */
+export type PostFileFields = Omit<PostDraft, 'slug' | 'id' | 'updatedAt'>;
 
 export function postFilePath(slug: string): string {
   return `${POSTS_CONTENT_DIR}/${slug}.md`;

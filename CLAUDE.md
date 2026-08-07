@@ -90,7 +90,7 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 **필터 뷰가 정렬·필터까지 클라이언트에서 하면 그 규칙도 fs 비의존 모듈에 있어야 한다**
 (`postsInSeries`/`bySeriesOrder` 가 `lib/series.ts` 에 있고 `lib/posts.ts` 가 그걸 쓴다 — 반대 방향이 아니다).
 
-블로그 탭 안의 보기 전환(글/태그/시리즈)은 `components/blog-views-nav.tsx` 다.
+블로그 탭 안의 보기 전환(Posts/Tags/Series)은 `components/blog-views-nav.tsx` 다.
 활성 항목을 `usePathname()` 이 아니라 **`current` prop** 으로 받아 서버 컴포넌트로 남겼다 —
 보기가 3개뿐인 정적 네비에 클라이언트 번들을 늘릴 이유가 없다. 새 보기를 추가하면
 `VIEWS`/`BlogView` 와 `components/site-header.tsx` 의 블로그 탭 `match` 를 **함께** 고쳐야 한다.
@@ -110,8 +110,42 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 사이드바가 `null` 일 때(태그·시리즈가 전부 빔)의 1단 복귀는 `:not(:has(.blog-sidebar))` 가 맡는다 —
 "둘 다 비면 안 그린다" 는 규칙이 컴포넌트에만 남게 하려는 것이다. 좁은 화면(≤900px) 숨김은 에디터와 같은 경계다.
 
+사이트 헤더의 탭은 `components/site-header.tsx` 의 `NAV_ITEMS` 셋(Blog `/` · Portfolio `/portfolio/` · Resume `/resume/`)이다.
+Blog 탭의 `match` 는 `/`·`/posts`·`/tags`·`/series` 를 모두 덮으므로 **블로그 하위 경로를 추가하면 여기도 고쳐야 한다**
+(블로그 탭 안의 보기 전환은 `blog-views-nav.tsx` 쪽이다 — 둘은 별개다).
+
 헤더에 항목을 추가할 때는 좁은 화면에서 한 줄이 유지되는지 확인할 것 —
 `.site-nav__link`/`.site-header__write` 의 `white-space: nowrap` 과 `≤560px` 여백 축소 media query 가 그 대응이다.
+**탭이 3개가 되면서 360px 는 여백 축소만으로 맞출 수 없다** — 그래서 `≤560px` 에서 `.site-header__write` 를 숨긴다.
+한 줄에 남길 우선순위는 **로고 + 탭 + 테마 토글**이고 소유자용 글쓰기 버튼이 먼저 빠진다
+(`/write/` 는 URL 로 접근 가능하고 에디터 자체가 넓은 화면용이다). 항목을 더 늘리려면 이 우선순위부터 다시 정할 것.
+
+**소유자용 글쓰기 링크는 `SHOW_WRITE_LINK = process.env.NODE_ENV === 'development'` 로 감싸 개발 서버에만 렌더한다.**
+번들러가 `process.env.NODE_ENV` 를 빌드 타임에 리터럴로 치환하므로 프로덕션 빌드에서는 상수가 `false` 로 접히고
+분기가 통째로 사라진다 — 정적 HTML·클라이언트 청크 어디에도 `/write/` 링크가 남지 않는다(`.site-header__write` 도 함께 사라진다).
+**`useState`/`useEffect` 같은 런타임 분기로 만들지 말 것** — hydration 후에 버튼이 되살아나 배포본에 입구가 생긴다.
+같은 이유로 `typeof window`·`location.hostname` 분기도 안 된다(정적 산출물을 localhost 로 열면 그대로 나온다).
+**`/write/` 라우트 자체는 빌드에 남긴다** — 감추는 것은 입구뿐이고 URL 직접 입력은 계속 되어야 한다.
+숨김 규칙이 두 겹(`≤560px` CSS + 이 상수)이므로 헤더를 손볼 때 둘을 헷갈리지 말 것: CSS 는 화면 폭, 상수는 배포 여부다.
+
+### 라벨 표기 규칙
+
+**분류 이름은 영문, 나머지 한국어 UI 문구는 그대로**다. 영문인 것은 *이름으로 단독으로 쓰이는 자리*뿐이다 —
+헤더 탭(Blog/Portfolio/Resume), 보기 전환 탭(Posts/Tags/Series), 사이드바 섹션 제목(Tags/Series),
+`/tags/`·`/series/` 의 H1 과 `metadata.title`, 에디터 필드 라벨(Series / Series order / Tags).
+안내 문장·빈 상태·개수 표기(`태그 5개`, `아직 시리즈가 없습니다`)는 **한국어 본문이라 건드리지 않는다**.
+문장 안에 분류 이름이 들어가면 **그 단어만 갈아끼운다**(`Series (없으면 비워두세요)`, `전체 Tags`) —
+문장까지 영어로 바꾸면 사이트의 나머지와 어긋난다.
+
+- **`aria-label` 은 눈에 보이는 라벨을 따라간다.** 같은 것을 화면은 `Tags`, 스크린리더는 `태그` 로 부르면 안 된다
+  (`.tag-cloud`/`.series-list`/`.tag-chips`/`.series-box` 의 `aria-label` 이 이래서 같이 바뀌었다).
+  단 **분류 이름이 안 들어간 접근성 문구는 그대로 둔다** — `주요 메뉴`·`블로그 보기`·`보기 전환` 은 한국어다.
+- **`metadata.title` 은 접미사 없이 탭 이름 그대로**다(`Tags` / `Series` / `Portfolio` / `Resume`).
+  `app/layout.tsx` 에 `title.template` 이 없어 `| hyeonZIP` 이 자동으로 붙지 않으므로, 한 페이지만
+  직접 접미사를 달면 브라우저 탭 표기가 갈라진다.
+- **라벨을 바꿔도 URL·쿼리 파라미터·frontmatter 키·localStorage 키는 절대 따라가지 않는다.**
+  `/tags/?tag=` · `/series/?series=` 는 `lib/tags.ts`/`lib/series.ts` 의 상수가 단일 출처이고 표시 문자열과 무관하다
+  (기존 링크·저장본이 깨진다). 라벨만 바꾸는 변경에서 `lib/` 이 diff 에 뜨면 뭔가 잘못된 것이다.
 
 ## 에디터 (/write)
 
@@ -120,17 +154,58 @@ fallback 은 빈 스켈레톤 대신 **선택 없음 상태의 같은 화면**�
 **자동완성 후보를 위해 JSON 파일을 따로 만들지 말 것** — static export 에서 props 는 빌드 타임에 계산돼
 페이지 payload 에 JSON 으로 박히므로 결과가 같고, 파일을 두면 `lib/posts.ts` 와 동기화가 어긋난다.
 
-- **임시저장 키·스키마는 `lib/editor-draft.ts` 단일 출처**(`DRAFT_STORAGE_KEY`/`PostDraft`/`readDraft`/`writeDraft`/`clearDraft`).
-  `PostDraft` 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
+- **임시저장 키·스키마·정렬은 `lib/editor-draft.ts` 단일 출처**다. 저장본은 **목록**이고
+  (`DRAFTS_STORAGE_KEY = 'hyeonzip-drafts'`) 편집 중인 항목의 id 는 따로 둔다(`ACTIVE_DRAFT_STORAGE_KEY`).
+  `readDrafts`/`writeDrafts`/`upsertDraft`/`removeDraft`/`readActiveId`/`writeActiveId`/`createDraft`.
+  `PostDraft` 의 본문 필드는 발행 시 frontmatter 로 나가므로 이름을 바꾸면 발행 로직도 같이 고쳐야 한다.
+  - **`id`·`updatedAt` 은 목록 관리 전용이라 frontmatter 로 나가면 안 된다.** 막는 장치는 런타임 조건이 아니라
+    **타입**이다 — `lib/post-file.ts` 의 `PostFileFields = Omit<PostDraft, 'slug' | 'id' | 'updatedAt'>`.
+    새 목록 전용 필드를 추가하면 이 `Omit` 에도 넣을 것(안 넣으면 발행 코드가 만질 수 있게 되고 typecheck 가 조용하다).
+  - **정렬은 `updatedAt` 내림차순이고 이 모듈에만 있다.** 목록 컴포넌트에서 다시 정렬하지 말 것.
+  - **빈 draft(제목·본문 모두 공백)는 저장하지 않는다**(`isEmptyDraft`). `upsertDraft` 는 빈 draft 를 받으면
+    목록에서 **빼고**, `parseDrafts` 는 읽을 때도 걸러낸다 — '제목 없음' 빈 항목이 쌓이지 않게 양쪽에서 지킨다.
+  - **`EMPTY_DRAFT.id` 가 비어 있는 게 의도다** — 첫 렌더는 서버 HTML 과 같아야 하므로 여기서 id 를 만들면 안 된다.
+    새 글은 `createDraft()`. id 는 `crypto.randomUUID()` 지만 보안 컨텍스트에서만 있어 폴백이 필요하다.
+  - 옛 단일 키(`DRAFT_STORAGE_KEY = 'hyeonzip-draft'`)는 `readDrafts()` 가 **목록이 비었을 때만** 1회 이관하고 지운다.
+    읽기·삭제가 전부 `migrateSingleDraft()` 안에 있어 **에디터는 이 키를 모른다**.
 - **localStorage 는 첫 렌더가 아니라 마운트 후에 읽는다** — 서버 HTML 과 달라지면 hydration 이 깨진다.
   복원(`restored`) 전에는 저장하지 않는다. 안 그러면 빈 draft 가 저장본을 덮어쓴다.
+  활성 draft 는 `readActiveId()` → 목록에서 찾고, **없거나 사라졌으면 첫 항목(가장 최근), 목록도 비면 `createDraft()`** 다.
+- **저장·전환의 '순서' 만 `post-editor.tsx` 에 있다**(무엇을 저장할지는 전부 `lib/editor-draft.ts`):
+  - 입력이 멈추면 400ms 뒤 `upsertDraft` → 목록 state 갱신. 목록 갱신은 **함수형**이어야 한다
+    (저장 대기 중에 다른 항목이 지워질 수 있다). localStorage 쓰기는 목록 state 를 비추는 effect 하나가 맡는다.
+  - **전환·새 글·비우기는 모두 '현재 내용을 목록에 반영한 뒤 갈아탄다'**. 반대로 하면 마지막 입력이 날아간다.
+  - **아직 고치지 않은 draft 는 저장하지 않는다** — 복원·전환 직후에 저장이 돌면 `updatedAt` 이 튀어
+    클릭만으로 목록 순서가 바뀐다. 판정은 필드 비교가 아니라 **객체 참조**(`savedRef`)다:
+    편집은 전부 스프레드로 새 객체를 만들므로 참조가 그대로면 손댄 적이 없다는 뜻이고, 필드가 늘어도 그대로 맞는다.
+  - 활성 draft 를 지우면 **그 다음 항목**(마지막이었으면 앞 항목), 목록이 비면 새 빈 draft 로 옮긴다.
+  - 발행 성공(`PublishPanel` 의 `onPublished`)이면 그 draft 를 목록에서 빼고 빈 draft 로. **패널은 성공 사실만 알리고**
+    목록을 어떻게 정리할지는 에디터가 정한다.
+  - '이 글 비우기' 는 **현재 draft 하나만** 목록에서 뺀다(다른 저장본은 그대로).
 - `seriesOrder` 는 입력 도중 빈 값이 될 수 있어 draft 에 **문자열**로 담는다. frontmatter 로 낼 때 숫자로 변환할 것.
   `slug` 도 draft 에 있지만 frontmatter 가 아니라 **파일 경로**다(아래 발행 절 참고).
 - 프리뷰 입력은 `useDeferredValue` 로 미룬다(키 입력마다 마크다운 파서를 돌리지 않기 위해).
 - **좁은 화면 탭 전환은 CSS 로 한다**: `.editor__split[data-pane]` + `@media (max-width: 900px)`.
   두 패널 모두 DOM 에 남아 넓은 화면에서는 탭 state 가 아무 영향이 없다.
-- `.editor` 는 본문 폭(`--content-width`)보다 넓어야 해서 `--wide-width` + 음수 `margin-inline` 으로 부모를 벗어난다.
-  같은 게 필요한 화면은 이 패턴을 재사용할 것.
+- 부모(`.site-main`)보다 넓히는 음수 `margin-inline` 은 **`.editor-layout`(2단 컨테이너) 하나**가 갖는다.
+  `.editor` 는 그 안의 flex 항목(`flex: 1` + `min-width: 0`)일 뿐이다 — 폭 계산식은 목록이 생기기 전과 같아서
+  **바깥 폭은 그대로이고 목록이 붙는 만큼 에디터 칸만 좁아진다**. 같은 게 필요한 화면은 이 패턴을 재사용할 것
+  (`.blog-layout` 과 달리 좁은 화면에서 폭 해제를 하지 않는다 — 에디터는 좁은 화면에서도 본문보다 넓게 쓴다).
+
+에디터 좌측의 임시저장 목록은 `components/draft-list.tsx` 다(제목만 + × 즉시 삭제 + '새 글').
+`blog-sidebar.tsx` 와 같은 역할 분담이다 — **표시와 콜백만 맡고** 저장·정렬·삭제 규칙은 `lib/editor-draft.ts` 에 있다.
+받은 `drafts` 순서를 그대로 그리고(정렬은 그 모듈이 이미 했다) 2단 배치·좁은 화면 숨김도 페이지 레이아웃(`.editor-layout`) 쪽이다.
+
+- **전환 클릭 핸들러는 제목 버튼이 아니라 항목(`<li>`)에 둔다.** 제목 버튼은 키보드 초점을 받는 역할만 하고
+  그 클릭이 행으로 번져 같은 경로를 탄다(버튼 중첩 없이 행 전체가 클릭 대상이 된다).
+  그래서 **× 는 `stopPropagation()` 이 필수**다 — 빼면 삭제가 전환까지 불러 지운 draft 를 곧바로 다시 여는 꼴이 된다.
+- 빈 제목의 표시 이름은 `UNTITLED_DRAFT_LABEL`('제목 없음') 하나이고 **삭제 버튼의 `aria-label` 도 이 이름을 쓴다**
+  (`{제목} 삭제`). 저장본에는 빈 문자열 그대로 남는다.
+- **긴 제목을 한 줄로 자르는 데 항목 안쪽(`.draft-list__select`)의 `min-width: 0` 은 필요 없다** —
+  `overflow: hidden` 이 그 버튼의 flex 자동 최소 크기까지 0 으로 만든다.
+  대신 **바깥(`.editor-layout > .draft-list`)에는 `min-width: 0` 이 필요하다** — `.draft-list` 자신은
+  `overflow` 가 visible 이라 `white-space: nowrap` 인 제목이 자동 최소 크기를 밀어올려
+  `flex: 0 0 220px` 을 무시하고 목록 칸이 넓어진다(짧은 제목만 넣고 재면 통과해 버린다).
 
 태그 입력은 `components/tag-input.tsx` 다(선택된 칩 + 자동완성 드롭다운 + 기존 태그 키워드 칩).
 컴포넌트는 표시와 키 입력만 맡고 **표기·중복·매칭 규칙은 `lib/tags.ts`** 에 있다
@@ -295,6 +370,81 @@ frontmatter 는 신뢰하지 말고 로더에서 정규화한다: 타입 가드�
   외부 도메인이라 `next/link` 가 아니라 `<a target="_blank" rel="noopener noreferrer">` 다.
 - 상세 헤더는 `.post-header` 가 아니라 `.portfolio-header`(flex + gap)다. 칩·링크 줄이 더 있어서
   `.page-title` 의 아래 여백을 `.portfolio-header .page-title` 에서 0 으로 지운다.
+- 목록·상세 모두 제목 줄이 `.page-header`(제목 + `<PrintButton />`)다. 상세는 그 줄만 `.page-header` 로 묶고
+  기간·요약·칩·링크는 `.portfolio-header` 의 세로 흐름 그대로 둔다 — `gap` 과 이중 여백이 되지 않도록
+  `.portfolio-header .page-header` 의 아래 여백도 **컨테이너 스코프에서** 지운다(`.page-title` 과 같은 규칙).
+
+## 이력서
+
+이력(경력·학력·자격증·수상·활동·어학·병역)의 단일 출처는 **`content/resume.md` 의 frontmatter 하나**다
+(포트폴리오는 프로젝트 상세 전용으로 남는다 — 두 데이터 소스를 섞지 말 것).
+로딩은 `lib/resume.ts` 의 `getResume()` 단일 진입점이고 `lib/posts.ts`/`lib/portfolio.ts` 와 같은 모양,
+`node:fs` 를 쓰므로 **서버 전용**이다.
+
+- **frontmatter 값에는 전부 따옴표를 씌운다.** `date: 2024.05` 는 YAML 이 숫자로, `2024-05-01` 은 `Date` 로
+  파싱해 로더의 문자열 타입 가드에서 걸러진다 — 항목이 조용히 통째로 사라진다.
+- **필수 필드(스키마에서 `?` 가 없는 것)가 비면 그 항목을 버린다.** 선택 필드는 `null`,
+  배열이 아닌 섹션은 빈 배열이다. 빈 섹션도 `[]` 로 남기고 **"안 그린다" 판단은 화면이 한다**.
+- 섹션의 **표시 이름·순서는 `SECTION_LABELS`/`SECTION_ORDER` 가 단일 출처**다(`lib/portfolio.ts` 의
+  `LINK_LABELS` 패턴). 화면에서 다시 정렬하거나 라벨 문자열을 직접 갖지 말 것.
+- 섹션마다 필드 이름이 다르지만(`company`/`school`/`name`/`status` …) UI 는 그걸 몰라야 한다 —
+  **`resumeSections(resume)` 가 `{ 기간 | 제목 · 부제 | 설명 }` 3단으로 접어서** `SECTION_ORDER` 순서로 준다.
+  섹션을 추가하면 타입·라벨·이 매핑 세 곳을 같이 고친다.
+- `content/resume.md` 가 없어도 빌드가 깨지지 않는다(ENOENT 만 빈 `Resume` 로 흡수하고
+  YAML 파싱 실패 등 다른 오류는 그대로 던진다 — 데이터가 조용히 사라지는 게 더 나쁘다).
+
+화면은 `app/resume/page.tsx`(서버 컴포넌트, 클라이언트 훅 없음) + `components/resume-section.tsx` 둘뿐이다.
+페이지가 하는 일은 **빈 섹션(`entries.length === 0`)을 걸러내는 것 하나**이고 — 그래야 제목만 남은 섹션이 안 생긴다 —
+전부 비면 `.empty-state` 를 그린다. 정렬·라벨은 로더가 준 것을 그대로 쓴다.
+
+- `resume-section.tsx` 는 **`import type` 으로만 `@/lib/resume` 를 본다.** 서버 전용 모듈이 런타임 의존으로
+  딸려오지 않아 `/resume` First Load 가 공용 번들(103kB) 그대로다. **섹션별로 다른 마크업을 만들지 말 것** —
+  섹션이 늘어도 이 컴포넌트는 그대로여야 한다(필드 이름은 `resumeSections()` 가 이미 접었다).
+- 제목·부제 사이의 `·` 는 **CSS `::before` 로 넣는다**(`.resume-entry__subtitle`). 장식 문자를 JSX 텍스트로 두면
+  본문에 섞여 나가고, 인접 표현식 사이에 React 가 `<!-- -->` 를 넣어 `out/` grep 도 어긋난다.
+- `.resume-entry` 는 `기간 | 본문` 2열 그리드인데 **본문에 `grid-column: 2` 를 박아둔다** — 기간이 없는 항목
+  (기간 미기재 병역 등)이 1열로 흘러들어 줄이 어긋나는 걸 막는다. 1단으로 펴는 `≤560px` media query 에서는
+  `grid-column: auto` 로 **되돌려야 한다**(1열 그리드에 `2` 가 남으면 암묵 열이 생긴다).
+- 제목 줄은 `.page-header`(제목 + `<PrintButton />`)다. 페이지는 인쇄물의 모양을 모른다 — 아래 '인쇄 / PDF 저장' 참고.
+- **기간 열 폭(`--resume-period-width: 148px`)은 A4 세로 폭의 예산 안에 있어야 한다.** A4 210mm 에서
+  1in 여백을 잡으면 본문 폭이 ~624px 라 `148px + gap 24px` 를 빼고도 본문 열이 남는다. 이 값을 키울 때는
+  좁은 용지에서 좌우가 잘리지 않는지 같이 볼 것.
+
+## 인쇄 / PDF 저장
+
+PDF 는 라이브러리 없이 **인쇄용 CSS + `window.print()`** 로 만든다(파일명·용지·여백은 브라우저 인쇄 대화상자 소관).
+버튼은 `components/print-button.tsx`(`'use client'`, 하는 일은 `window.print()` 호출 하나)이고
+**인쇄물의 모양은 전부 `app/globals.css` 의 `@media print` 블록 하나가 정한다**.
+
+- **인쇄 블록에서 `--color-*` 토큰을 라이트 값으로 다시 정의한다.** `:root` 에 다크 값이 있고 라이트는
+  `[data-theme='light']` 에만 있으므로, 재정의를 빼면 **다크 테마 상태에서 다크 배경 그대로 인쇄된다**.
+  셀렉터(`:root, [data-theme='dark'], [data-theme='light']`)는 특이도가 같아 **파일 끝이라는 순서로** 이긴다 —
+  블록을 파일 중간으로 옮기지 말 것. 배경은 `print-color-adjust: exact` 로 강제하지 않는다(잉크·가독성).
+- **인쇄에서 빼고 싶은 요소에는 새 규칙 대신 `.print-hide` 를 붙인다.** PDF 버튼 자신이 그렇게 사라진다.
+  고정 숨김 목록은 헤더·**푸터**·테마 토글·댓글(`.comments`)·조회수 바(`.post-stats`)·블로그 사이드바 —
+  사이트 껍데기는 전부 뺀다(이력서 PDF 마지막 줄에 `© hyeonZIP` 이 남지 않아야 한다).
+- **버튼은 `.page-header`(제목 줄) 안에 제목과 나란히 놓는다.** `.page-header` 는 `제목 | 동작 버튼` 을 한 줄로
+  묶는 재사용 클래스이고, `.portfolio-header` 처럼 `.page-title` 의 아래 여백을 **컨테이너 스코프에서만** 지운다.
+  버튼이 인쇄에서 빠져도 제목만 남은 같은 줄이라 여백이 흔들리지 않는다.
+- **페이지 쪽에는 인쇄 관련 코드가 `<PrintButton />` 한 줄뿐이어야 한다** — 인쇄물의 모양을 페이지가 알면
+  `@media print` 단일 출처가 깨진다. 새 화면에 PDF 저장을 붙일 때 그 화면 전용 인쇄 규칙을 만들지 말 것.
+- 본문 폭 제한(`.site-main`)과 음수 `margin-inline` 패턴(`.blog-layout`/`.editor-layout`)은 인쇄에서 **해제**해 용지 폭을 다 쓴다.
+  **음수 margin 화면을 새로 만들면 이 목록에 추가할 것** — 안 하면 인쇄물이 한쪽으로 밀린다.
+- **모든 규칙은 `@media print` 안에만 둔다.** 한 줄이라도 밖으로 새면 화면이 같이 바뀐다(변이 H 가 이걸 잡는다).
+- **종이에서 누를 수 없는 링크는 주소를 글자로 덧붙인다** — `.portfolio-link::after { content: ' ' attr(href) }`.
+  위쪽 전역 규칙(`a::after { content: none }`)은 **클래스 셀렉터라 특이도로 이긴다**. 표시 이름은 로더가
+  이미 그려둔 텍스트(`LINK_LABELS`)를 쓰고 CSS 가 라벨을 만들지 않는다. 긴 URL 은 `word-break: break-all` +
+  알약 스타일 해제(`display: block`, `white-space: normal`)로 용지 밖을 넘지 않게 한다.
+  **URL 덧붙이기는 기본이 아니라 예외다** — 이력서·본문 링크는 그대로 두고 외부 링크 버튼에만 적용한다.
+- **화면에서 가로 스크롤로 도망치는 요소는 종이에서 잘린다.** 코드블럭(`.codeblock pre`)은 인쇄에서
+  `overflow-x: visible` + `white-space: pre-wrap` 으로 줄바꿈시킨다. `overflow: auto` 를 쓰는 UI 를 새로 만들면
+  인쇄 규칙도 같이 생각할 것(표 `.markdown table` 은 아직 남아 있다).
+- **카드 그리드는 1열로 펴고 이미지 칸의 높이를 묶는다.** `.portfolio-grid` 가 용지 폭 1열이 되면
+  16/9 썸네일이 ~440px 라 카드 한 장이 한 페이지를 먹는다 — `.portfolio-card__thumb { aspect-ratio: auto; height: 140px }`
+  로 높이만 제한한다(잘라내기는 `object-fit: cover` 가 이미 한다).
+- 검증은 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 이다. 실제 인쇄 대화상자가 필요 없고
+  **`screen` 으로 되돌려 화면 렌더가 그대로인지까지 한 번에** 본다. 이 override 는 세션이 끊겨도 남으므로
+  하네스 시작에서 `media: ''` 로 먼저 지울 것.
 
 ## 글쓰기 스킬 (.claude/skills/)
 

@@ -1,5 +1,5 @@
 # Ralph Progress Log
-Started: Wed Aug  5 13:24:00 KST 2026
+Started: 2026년  8월  5일 수요일 15시 05분 35초 KST
 ---
 
 ## Codebase Patterns
@@ -70,6 +70,10 @@ Started: Wed Aug  5 13:24:00 KST 2026
 - **CDP 로 이미지를 검증할 땐 `img.naturalWidth > 0`** 을 볼 것. src 문자열만 보면 `public/` 경로 오타를 놓친다.
 - **인접한 JSX 표현식 사이에는 React 가 `<!-- -->` 를 넣는다.** `{a}/{b}` 는 HTML 에 `2<!-- -->/<!-- -->2` 로 나온다 — out/ 을 grep 할 때 정규식이 이걸 감안해야 한다(눈에는 `2/2` 로 보인다).
 - **이 저장소에 `main` 브랜치는 없다.** 원격에도 없어서 `git checkout -b <새 브랜치> main` 은 실패한다. 새 PRD 브랜치는 **직전 ralph 브랜치의 HEAD 에서** 딴다(그 위에 앞선 PRD 의 결과물이 전부 있다).
+- **"배포본에서만 감춘다" 는 빌드 타임 상수(`process.env.NODE_ENV`)로만 만든다.** 번들러가 리터럴로 치환해 분기가 통째로 사라지므로 정적 HTML·클라이언트 청크 어디에도 남지 않고 hydration mismatch 도 없다. `useState`/`useEffect` 런타임 분기나 `typeof window`/`location.hostname` 분기는 **hydration 후 되살아나** 배포본에 그대로 노출된다(`components/site-header.tsx` 의 `SHOW_WRITE_LINK`).
+- **환경별 분기는 `npm run dev` 와 `out/` 정적 서버를 동시에 띄워 한 하네스에서 양쪽을 비교해야** 검증이 끝난다(한쪽만 보면 절반이다). 단 `next dev` 와 `next build` 가 `.next/` 를 공유하므로 변이 루프에서는 매번 dev 를 죽였다 다시 띄울 것.
+- **미커밋 구현이 있는 동안 `git checkout -- <file>` 로 변이를 되돌리면 구현까지 날아간다.** 복원은 `/tmp` 스냅샷에서 하고, 패치 스크립트에 `assert <찾을 문자열> in s` 를 넣어 **no-op 변이**(치환 문자열 불일치)를 즉시 드러낼 것 — 변이 결과가 여러 건 똑같이 나오면 그것부터 의심한다.
+- **`document.body.textContent` 는 `<script>` 안의 RSC 페이로드까지 긁는다.** Next 기본 notFound 문구(`404: This page could not be found.`)가 모든 페이지에 들어 있어 '404 판정'이 항상 참이 된다. 화면 글자만 볼 때는 `innerText`, 라우트 존재 여부는 `fetch(url).status` 로 따로 확인할 것.
 - **`@/` 별칭을 쓰는 lib 모듈도 node 로 단독 검증할 수 있다.** 하네스(`.mjs`)에서 `module.registerHooks` 로 `@/x` → `<루트>/x.ts` 를 매핑한 뒤 `await import()` 하면 된다. Node 26 은 타입 스트리핑이 기본이라 플래그도 필요 없다:
   ```js
   import { registerHooks } from 'node:module'; import { pathToFileURL } from 'node:url';
@@ -78,6 +82,13 @@ Started: Wed Aug  5 13:24:00 KST 2026
   const mod = await import(pathToFileURL(`${ROOT}/lib/foo.ts`).href);
   ```
   하네스는 저장소 밖(`/tmp`)에 둔다 — `scripts/**` 는 lint 대상이 아니지만 검증용 파일을 커밋해 남길 이유가 없다.
+- **CDP 하네스는 연결 직후 `Network.enable` + `Network.setCacheDisabled {cacheDisabled:true}` 를 보낼 것.**
+  `python3 -m http.server` 는 `Cache-Control` 을 안 보내서 Chrome 이 **휴리스틱 캐싱**을 한다 —
+  산출물 CSS 를 고치는 변이 검증에서 **첫 변이만 조용히 '검출 실패'** 로 나온다(US-006 에서 실제로 겪었다.
+  단독으로 다시 돌리면 검출돼서 "하네스가 허술한가" 로 한참 헤맨다). 파일명이 같은 재빌드 산출물도 같은 함정이다.
+- **변이를 되돌릴 때 `git checkout -- <파일>` 을 쓰지 말 것.** 그 파일의 **작업 중 변경까지 HEAD 로 날아간다**
+  (US-006 에서 방금 구현한 `<PrintButton />` 배치가 통째로 사라졌고, 다음 변이 결과까지 오염됐다).
+  변이 전에 `cp <파일> /tmp/…backup` 해두고 `cp` 로 되돌릴 것 — 되돌린 뒤 `git diff --stat` 으로 확인한다.
 - **`event.preventDefault()` 조건과 '무엇을 처리할지' 판단은 함수 하나로 합칠 것.** 컴포넌트에서 한 번
   (`dataTransfer.types`), 훅에서 또 한 번(MIME 필터) 판정하면 규칙이 갈라져 기본 동작을 잘못 막는다.
   `clipboardImages()` 처럼 **걸러낸 결과가 비었는지**로 정하면 출처가 하나로 남는다.
@@ -158,366 +169,655 @@ Started: Wed Aug  5 13:24:00 KST 2026
 - **비슷한 산출물이 여러 개고 수위·강도가 다르면, 약한 쪽에 '안 하는 일' 을 명시적으로 적을 것.**
   표로 "A < B < C" 만 적어두면 강한 쪽의 습관이 약한 쪽에 새어 들어온다
   (`daily` 가 `retro` 의 마무리 절 제안, `troubleshoot` 의 양식 배치를 **하지 않는다**고 못 박은 이유).
+- **YAML frontmatter 의 값에는 따옴표를 씌운다.** `2024.05` 는 숫자, `2024-05-01` 은 `Date` 로 파싱돼
+  로더의 문자열 타입 가드에서 걸러지고 **항목이 통째로 사라진다**(에러도 안 난다). 콘텐츠 샘플을 새로 쓸 때 특히.
+- **항목마다 필드 이름이 다른 데이터는 로더가 공통 표시 형태로 접어서 내려준다.** `links` → `{key,label,url}[]`
+  (포트폴리오), 이력서 7개 섹션 → `{기간|제목·부제|설명}`(`resumeSections()`). 컴포넌트가 frontmatter 키를
+  하나도 모르게 되고, 표시 이름·순서(`SECTION_LABELS`/`SECTION_ORDER`)까지 로더 한 곳에 남는다.
+- **"파일이 없어도 빌드가 안 깨진다" 를 `catch { return empty }` 로 뭉개지 말 것.** ENOENT 만 흡수하고
+  파싱 실패는 그대로 던진다 — 오타 하나로 페이지가 조용히 비는 게 빌드 실패보다 나쁜 실패다.
+- **`process.cwd()` 를 모듈 스코프에서 잡는 로더는 하네스에서 `process.chdir()` 후 `import(url + '?tag')`**
+  로 재로드하면 '파일 없음'·'망가진 fixture' 를 실제 파일시스템으로 검증할 수 있다(쿼리가 모듈 캐시를 깬다).
+- **레이아웃의 '한 줄인가' 는 `top` 이 아니라 세로 중심(`(top+bottom)/2`)으로 판정한다.** `align-items: center`
+  컨테이너에서는 높이가 다른 형제의 `top` 이 원래 다르다 — `top` 비교로 단언하면 **모든 폭에서 실패**해
+  "내 변경이 깨뜨렸다" 로 오판한다(US-003 에서 1200px 까지 전부 FAIL 로 나왔다).
+  가로는 `scrollWidth <= clientWidth` + '인접 항목 right ≤ 다음 left' 를 같이 볼 것.
+- **UI 변경이 레이아웃을 깨는지 볼 땐 변경 전 수치를 먼저 재라.** 재빌드 없이 CDP 에서 DOM 을 옛 상태로
+  되돌리면(라벨 텍스트 교체 + 늘어난 노드 `remove()`) 같은 CSS 로 before/after 를 한 번에 잰다.
+  US-003 은 이걸로 "360px 초과는 내 탓 71px 중 65px" 이고 **6px 은 원래부터 넘쳤다**를 확인했다.
+- **`display: none` 요소는 `getBoundingClientRect()` 가 전부 0 이라 좌표 단언을 조용히 통과시킨다.**
+  요소 목록을 만들 때 `getComputedStyle(el).display !== 'none'` 으로 먼저 거를 것 — 안 그러면
+  `left=0,right=0` 짜리가 껴서 '겹침 없음' 같은 검사가 무의미해진다.
+- **perl `s|…|…|` 안에서 정규식의 `||`(리터럴 파이프 2개)를 쓰지 말 것.** 구분자를 이스케이프한 `\|\|` 는
+  패턴에서 `||`(빈 분기 교대)가 돼 **위치 0 의 빈 문자열에 매칭**되고 파일이 그대로 남는다.
+  US-003 의 변이 B 가 "하네스가 못 잡는다" 로 보인 원인이 이거였다(실제로는 변이가 적용조차 안 됐다).
+  **변이 검증에서 '실패 0건' 이 나오면 하네스를 의심하기 전에 `diff` 로 변이가 먹었는지부터 확인할 것.**
+  파이프가 든 코드를 건드릴 땐 `s{…}{…}` 처럼 다른 구분자를 쓴다.
+- **CSS 문자열 치환에는 perl 말고 python `str.replace` 를 쓸 것.** `s{…}{…}` 는 replacement 안의 중괄호가
+  구분자와 짝이 안 맞아 터지고(CSS 는 중괄호투성이다), `s|…|…|` 는 위의 `\|\|` 함정이 있다.
+  python 은 **패턴을 못 찾으면 그 사실을 보고**하게 만들 수 있어 "변이가 안 먹었는데 하네스 탓" 오독을 막는다.
+- **`@media print` 검증은 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 이면 끝난다.**
+  인쇄 대화상자가 필요 없고 `media:'screen'` 으로 되돌려 **"규칙이 미디어 블록 밖으로 안 샜는가"까지 같은 하네스**로 본다.
+  이 override 는 **WebSocket 세션이 끊겨도 남으므로** 하네스 시작에서 `media: ''` 로 먼저 지울 것.
+- **CSS 만 바꾸는 변이 검증은 소스 대신 `out/_next/static/css/*.css` 를 직접 고친다.** 재빌드 없이 8종을 2분에 돌린다.
+  단 Next 가 `page-break-*` 같은 접두사를 붙이므로 **빌드된 문자열을 먼저 읽고** 패턴을 쓸 것.
+- **`display: inline-flex` 인 요소도 flex 컨테이너의 자식이면 computed 값은 `flex` 다**(blockify).
+  `getComputedStyle(el).display` 로 단언할 때 부모를 볼 것 — "CSS 가 안 먹었나?" 로 오판하기 쉽다.
+- **조건부 렌더라 페이지에 없는 요소·본문에 없는 태그의 CSS 규칙은 임시 노드를 심어 확인한다**
+  (`document.createElement` → class 부여 → `getComputedStyle` → `remove()`).
+  `content/posts/*.md` 에는 **링크가 하나도 없어** `.markdown a` 를 셀렉터로 못 찾는다.
+- **조상이 `display: none` 이면 자손의 computed `display` 는 그대로다.** `getComputedStyle(자손).display` 로
+  '숨겨졌나' 를 단언하면 **항상 실패**한다(`.site-header` 를 숨겨도 `.site-nav` 는 `flex` 로 읽힌다).
+  렌더 여부는 **rect(`width`/`height` 가 0)** 로 본다. 반대로 `display:none` 인 요소 자신은 rect 가 전부 0이라
+  좌표 단언을 조용히 통과시킨다 — 두 함정이 짝이다.
+- **`out/` 의 HTML 을 고쳐 만든 변이는 React 가 hydration 에서 되돌린다.** 정적 HTML 에서 노드를 지워도
+  RSC payload 에 남아 있어 마운트 후 다시 그려진다 — 그때 나오는 실패는 hydration 부작용이지 그 변이의 검출이 아니다.
+  **마크업·컴포넌트 변이는 소스를 고치고 재빌드**할 것(CSS 규칙 변이만 `out/_next/static/css/*.css` 직접 수정이 유효하다).
+- **'용지에서 잘리지 않는가' 는 A4 폭을 여러 개로 재현해 본다.** `Emulation.setDeviceMetricsOverride` 로
+  794px(A4 210mm) · 718px(1cm 여백) · 624px(1in 여백) 세 폭에서 `scrollWidth <= clientWidth` 와
+  **`.site-main` 하위 모든 가시 요소의 `right <= clientWidth`** 를 같이 단언한다. 후자가 없으면
+  `overflow` 가 잘린 채로 통과한다.
+- **검증 수단은 규칙마다 다르다 — 변이 목록을 만들 때 규칙과 짝지을 것.** 런타임 하네스는 **타입으로만 막는 규칙**
+  (`Omit<T, '누출 필드'>` 등)을 절대 못 잡는다(런타임 산출물이 같다). 타입 가드의 변이는
+  **"그 타입을 위반하는 코드를 심었을 때 typecheck 가 실패하는가"** 로 확인한다.
+- **하네스가 실패하면 코드보다 단언을 먼저 의심할 것.** US-007 의 첫 실행 2건은 모두 기대값이 틀렸고
+  (정렬 대상의 타임스탬프 계산 착오, 필터 경로의 순서 보존), 코드를 고쳤으면 멀쩡한 규칙을 망가뜨릴 뻔했다.
+- **localStorage 를 쓰는 모듈은 `globalThis.window = { localStorage: 스텁 }` 으로 node 에서 전부 검증된다.**
+  모듈이 `typeof window` 를 **호출 시점**에 보므로 import 뒤에 심어도 되고, 던지는 스텁으로 갈아끼우면
+  사생활 보호 모드까지, `delete globalThis.window` 로 서버 경로까지 같은 하네스에서 본다.
+- **`crypto.randomUUID()` 는 보안 컨텍스트(https·localhost)에만 있다** — LAN IP dev 서버에서는 `undefined` 다.
+  폴백을 두고, 검증은 `Object.defineProperty(globalThis, 'crypto', { value: undefined })` 로 지웠다 되돌린다
+  (getter 라 대입만으로는 안 지워진다).
+- **CDP 하네스의 `send()` 는 메시지 전체를 돌려준다 — 값은 `msg.result.result.value` 다.** 한 단계 얕게 읽으면
+  **모든 evaluate 가 조용히 `undefined`** 가 되고, 첫 실패가 아니라 undefined 를 역참조하는 지점에서야 터진다.
+  `evaluate()` 는 `exceptionDetails` 를 확인해 **던지게** 짤 것 — 안 그러면 "구현이 틀렸나" 로 오판한다.
+- **미검출 변이가 항상 하네스 탓은 아니다 — 죽은 코드의 신호일 수 있다.** 지워도 결과가 같으면
+  그 선언이 정말 필요한지 먼저 볼 것(`overflow: hidden` 인 flex 항목에 `min-width: 0` 은 불필요하다 —
+  overflow 가 자동 최소 크기를 이미 0 으로 만든다. 필요한 쪽은 `.blog-layout__main` 처럼 overflow 가 없는 경우다).
+- **'행 클릭 + 안쪽 액션 버튼' UI 는 클릭 핸들러를 행(`<li>`)에 두고 안쪽은 초점 전용 버튼으로 둔다.**
+  버튼 중첩(invalid HTML) 없이 행 전체가 클릭 대상이 되고 키보드도 산다. 이때 액션 버튼의
+  `stopPropagation()` 이 **실제로 load-bearing** 해진다(형제 버튼으로 짜면 no-op 인 방어 코드가 남는다).
+- **`scrollWidth > clientWidth`(잘림) 검증은 실제 사용 폭으로 좁혀 놓고 재라.** 넓은 본문 폭에서는 안 잘려
+  "ellipsis 가 안 먹는다" 로 보인다. 좌표 클릭도 마찬가지 — **여백이 있다고 가정하지 말 것**
+  (자식이 컨테이너를 꽉 채우면 '여백' 좌표가 이웃 버튼에 맞아 엉뚱한 동작이 일어나고 뒤 검사가 연쇄로 깨진다).
+- **CDP `returnByValue` 는 결과에 `NaN` 이 섞이면 값 전체를 `undefined` 로 준다.**
+  `parseFloat(getComputedStyle(el).lineHeight)` 는 `lineHeight: normal` 에서 NaN 이다.
+- **제목 줄에 동작 버튼을 붙이는 재사용 클래스는 `.page-header`** 다(`제목 | 버튼` flex 한 줄).
+  `.page-title` 의 아래 여백은 **컨테이너 스코프에서만** 지운다(`.portfolio-header .page-title` 과 같은 규칙) —
+  공용 클래스를 고치면 다른 페이지 여백이 같이 무너진다.
+- **`flex: 0 0 <폭>` 은 자식의 자동 최소 크기(min-width: auto)에 진다.** 안쪽에 `white-space: nowrap` 텍스트가
+  있으면 지정 폭이 조용히 무시된다(220px → 358px). 자르는 요소(`overflow: hidden`)와 폭을 고정하는 요소가
+  다르면 **바깥쪽에 `min-width: 0`** 이 따로 필요하다. 고정 폭 검증은 **콘텐츠를 최악(긴 제목)으로 채워놓고** 재라 —
+  짧은 콘텐츠에서는 `rect.width === 지정폭` 이 항상 참이라 단언이 무의미하다.
+- **미검출 변이는 세 종류로 갈린다**: ① 타입 전용 규칙(런타임 산출물 동일 — typecheck 로 확인),
+  ② 죽은 선언(지우는 게 맞다), ③ **관측 불가능한 방어 코드**(effect 선언 순서처럼 실패 시나리오가 물리적으로
+  일어날 수 없는 경우 — 남기고 이유를 주석에 적는다). 가르는 질문은 **"없을 때 깨지는 시나리오를 쓸 수 있는가"** 다.
+- **CDP 하네스는 `report()` 뒤에 `ws.close()` 를 넣을 것.** WebSocket 이 열려 있으면 node 가 끝나지 않고,
+  `node check.mjs | tail -30` 처럼 파이프를 걸면 **출력이 통째로 안 보여** "멈췄다/구현이 틀렸다" 로 오판한다.
+- **`100vw` 는 스크롤바를 포함하고 `documentElement.clientWidth` 는 뺀다.** `min(…, 100vw - X)` 로 만든 폭을
+  단언할 때는 `window.innerWidth` 를 쓸 것(안 그러면 스크롤바 폭만큼 어긋난다).
+- **클릭 시점에 나가는 요청은 `Runtime.evaluate` 로 `window.fetch` 만 갈아끼워도 된다**
+  (마운트 시점 요청일 때만 `Page.addScriptToEvaluateOnNewDocument` 가 필요하다). 응답을 `new Promise` 로
+  붙잡아 두면 '업로드 중 타이핑' 같은 **중간 상태**까지 재현된다. `window.confirm` 도 덮어써서 호출 횟수·문구를
+  단언할 것 — headless 는 자동 dismiss(=false) 라 덮지 않으면 '취소' 경로만 본 셈이 된다.
+- **변이 목록에는 '구현 되돌리기' 뿐 아니라 'AC 가 금지한 짓을 하는' 변이를 꼭 하나 넣을 것.**
+  되돌리기 변이만 돌리면 "만든 걸 만들었다" 만 증명된다. US-010 의 M6(`TAG_QUERY_PARAM` 을 `'tag'` → `'t'`)이
+  **"URL·쿼리를 바꾸지 않는다"는 AC 를 하네스가 실제로 지키는지**를 증명한 유일한 변이였다.
+  금지 조항(키·스키마·경로 불변)이 있는 스토리는 그 조항을 어기는 변이가 없으면 검증이 반쪽이다.
+- **하네스가 아무 출력 없이 끝나면 = `evaluate` 가 던진 것이다(검출이 아니라 무응답).** 변이가 DOM 요소를
+  통째로 없애는 종류면(라벨을 바꿔 `querySelector('[aria-label="X"]')` 가 `null`) 그 뒤 `el.getAttribute` 에서
+  터져 **몇 건 실패인지도 못 본다**. 셀렉터 결과를 쓰는 단언은 `if (!el) return false` 로 감쌀 것 —
+  그래야 변이가 '몇 건을 어떻게' 깨뜨렸는지가 남는다.
+- **`grep -o '…[가-힣]*'` 같은 '잔존 0건' 검사는 `*` 가 빈 문자열에 매칭돼 항상 참이다.**
+  `[가-힣][가-힣]*`(또는 `\+`)로 쓸 것. US-010 에서 "한글 라벨 3건 잔존" 이 나와 잠깐 오판했는데
+  실제로는 전부 영문이었고 정규식이 빈 매칭을 센 것이었다. `grep -c` 가 줄 수를 센다는 함정과 짝이다 —
+  **out/ grep 은 '0 이어야 하는 검사' 를 일부러 실패시켜 보고 나서 믿을 것.**
+- **UI 문구 영문화는 '분류 이름만' 이 규칙이다.** 이름으로 단독으로 쓰이는 자리(탭·섹션 제목·H1·
+  `metadata.title`·필드 라벨)만 영문으로 바꾸고 안내 문장·빈 상태·개수 표기는 한국어로 둔다.
+  문장 안에 이름이 들어가면 **그 단어만 교체**한다(`Series (없으면 비워두세요)`). `aria-label` 은
+  **보이는 라벨을 따라가되**(화면 `Tags` / 리더 `태그` 는 안 된다) 분류 이름이 안 든 문구
+  (`주요 메뉴`·`블로그 보기`)는 그대로 둔다. 자세한 건 루트 `CLAUDE.md` 의 '라벨 표기 규칙'.
+- **라벨만 바꾸는 변경에서 `lib/` 이 diff 에 뜨면 뭔가 잘못된 것이다.** URL·쿼리 파라미터·frontmatter 키·
+  localStorage 키는 `lib/*.ts` 의 상수가 단일 출처이고 **표시 문자열과 무관**하다.
+  `git diff --name-only -- lib/` 가 0 파일인 것 자체가 "기존 링크가 안 깨진다" 의 가장 싼 증거다.
+- **`metadata.title` 은 접미사 없이 탭 이름 그대로**(`Tags`/`Series`/`Portfolio`/`Resume`).
+  `app/layout.tsx` 에 `title.template` 이 없어 `| hyeonZIP` 이 자동으로 안 붙으므로,
+  한 페이지만 직접 접미사를 달면 브라우저 탭 표기가 갈라진다.
 
 ---
 
 
-## 2026-08-05 - US-001 (이미지 업로드 규칙 모듈)
-- 새 PRD(`tasks/prd-blog-enhancements.md`) 시작. `main` 이 없어 `ralph/blog-enhancements` 를 직전 브랜치(`ralph/personal-blog`, US-014 까지 완료) HEAD 에서 생성.
-- `lib/editor-images.ts` 신설 — 에디터 이미지 첨부의 순수 규칙만 담은 fs·네트워크 비의존 모듈:
-  - `IMAGES_CONTENT_DIR = 'public/images'`, MIME→확장자 표(png/jpeg→jpg/gif/webp)가 허용 목록 단일 출처
-  - `isAllowedImage(type)` (타입 가드, `hasOwnProperty` 판정), `ALLOWED_IMAGE_TYPES` (안내 문구용)
-  - `imageFilePath({name, type, date?, suffix?})` → `public/images/{YYYY-MM-DD}-{slug}-{6자 접미사}.{ext}`
-  - `imagePublicUrl(path)` → `/images/…`, `imageMarkdown(name, url)` → `![확장자 뗀 이름](url)`
-  - `encodeBase64(ArrayBuffer|Uint8Array)` / `fileToBase64(Blob)` — 청크 단위 바이트→base64
-- 파일 변경: `lib/editor-images.ts`(신규), `CLAUDE.md`(“이미지 첨부 규칙” 절 추가), `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
-- 검증: `/tmp/editor-images-check.mjs` 하네스로 순수 함수 30여 건 단언 전부 통과
-  (허용/거부 타입, 한글·기호·무확장자 파일명, 기본 날짜·접미사 무작위성 200건, URL 변환, `[]`·개행 이스케이프,
-   0x8000 청크 경계를 넘는 바이너리와 PNG 헤더 base64 를 `Buffer.from(...).toString('base64')` 와 대조)
-- `npm run typecheck && npm run lint && npm run build` 전부 통과. 아직 UI 소비자가 없어 번들 수치 변화 없음(/write 200kB 유지).
+## 2026-08-05 - US-001 (이력서 데이터 로더)
+- `lib/resume.ts` 신설 — `getResume()` 단일 진입점(node:fs + gray-matter, 서버 전용).
+  7개 섹션 타입(career/education/certifications/awards/activities/languages/military) +
+  `SECTION_ORDER`/`SECTION_LABELS` 단일 출처 + `resumeSections(resume)`.
+- `content/resume.md` 신설 — 7개 섹션 자리표시자 샘플(사용자가 실제 이력으로 교체).
+  본문은 비우고 HTML 주석으로 "본문은 렌더되지 않는다" 만 남겼다.
+- `CLAUDE.md` 에 `## 이력서` 절 추가.
+- 파일: `lib/resume.ts`(신규), `content/resume.md`(신규), `CLAUDE.md`, `scripts/ralph/prd.json`
+- 검증: `/tmp/resume-harness/check.mjs` 20건 전부 통과 → 변이 5종으로 되돌려 각각 검출 확인
+  (trim 제거 2건 / 필수 필드 완화 1건 / SECTION_ORDER 변경 1건 / null→'' 3건 / ENOENT 가드 제거 = 크래시).
+  `npm run typecheck && npm run lint && npm run build` 통과, First Load JS 수치 변화 없음(서버 전용 모듈).
+
 - **Learnings for future iterations:**
-  - `main` 브랜치가 없다 — 새 PRD 브랜치는 직전 ralph 브랜치 HEAD 에서 딸 것.
-  - `@/` 별칭 모듈도 `module.registerHooks` 하네스로 node 단독 검증이 된다(위 Codebase Patterns 참고). `lib/post-file.ts` 처럼 별칭이 없는 모듈만 되는 게 아니다.
-  - **US-002 에서 막힐 지점**: `putFile` 은 평문 문자열을 받아 내부 `toBase64`(TextEncoder)로 인코딩한다. 이미지를 올리려면 `lib/github.ts` 에 base64 를 그대로 받는 경로(예: `content` 대신 `contentBase64` 옵션)를 열어야 한다 — 컴포넌트에서 `fetch` 를 직접 부르지 말 것(오류 메시지 변환이 github.ts 에 있다).
-  - `public/images/` 디렉토리는 아직 없다. GitHub Contents API 는 PUT 시 경로를 알아서 만들므로 미리 만들 필요 없음.
-  - 이미지 alt 는 `escapeAlt` 가 `[`·`]`·개행을 처리한다. 업로드 중 플레이스홀더(`![업로드 중: …]()`) 문자열도 이 모듈에 두면 삽입/치환이 같은 출처를 보게 된다(US-002 에서 추가 예정).
+  - **YAML frontmatter 의 `date: 2024.05` 는 숫자, `2024-05-01` 은 `Date` 로 파싱된다.** 로더가 문자열
+    타입 가드로 거르면 **항목이 통째로 사라진다** — 콘텐츠 파일 샘플을 쓸 때 값에 전부 따옴표를 씌울 것.
+    `lib/posts.ts` 는 `date` 만 Date 를 되돌리는데, 새 로더에서 그 특례를 안 만들었다면 파일 쪽에서 맞춰야 한다.
+  - **섹션마다 필드 이름이 다른 데이터는 로더에서 공통 표시 형태로 접어 내려준다.** `LINK_LABELS` → `{key,label,url}[]`
+    (포트폴리오)과 같은 패턴을 한 단계 키운 것 — `resumeSections()` 가 `{기간|제목·부제|설명}` 3단으로 접으면
+    UI 는 `company`/`school`/`status` 같은 frontmatter 키를 하나도 모른다. **섹션 추가 = 타입·라벨·매핑 3곳**.
+  - **"파일이 없어도 빌드가 안 깨진다" 를 `try { } catch { return empty }` 로 뭉개지 말 것.** ENOENT 만 흡수하고
+    YAML 파싱 실패는 그대로 던져야 한다 — 오타 하나에 이력서가 통째로 빈 페이지가 되는 게 더 나쁜 실패다.
+  - **`process.cwd()` 를 모듈 스코프에서 잡는 로더는 하네스에서 `process.chdir()` + import 쿼리로 재로드**하면
+    "파일 없음"·"망가진 fixture" 를 실제 파일 시스템으로 검증할 수 있다
+    (`import(`${url}?dirty`)` 로 모듈 캐시를 깬다). 로더 계열 검증의 기본형으로 쓸 것.
+  - US-002 는 `resumeSections()` 를 `SECTION_ORDER` 그대로 map 하고 `entries.length === 0` 인 섹션만
+    건너뛰면 된다(정렬·라벨을 페이지에서 다시 만들지 말 것). 전 섹션이 비면 `.empty-state`.
 ---
 
-## 2026-08-05 - US-002 (에디터 드래그앤드롭 이미지 삽입)
-- textarea 에 이미지를 끌어다 놓으면 드롭 위치에 자리표시자를 넣고 GitHub 에 커밋한 뒤 이미지 마크다운으로 치환한다.
-- `lib/github.ts`: `putBase64File`(이미 base64 인 내용을 그대로 PUT) 신설, `putFile` 은 그 위의 평문 래퍼로 축소.
-  이미지 전용 fetch 를 컴포넌트에 만들지 않아 오류 메시지 변환(`publishErrorMessage`)이 그대로 재사용된다.
-- `lib/editor-images.ts`: `uploadingMarkdown`(자리표시자) / `insertAt` / `replaceFirst` / `UNSUPPORTED_IMAGE_MESSAGE` 추가.
-- `components/use-editor-images.ts`(신규): `uploadImages(files, index)` + `caretIndexFromPoint` + 상태 훅.
-  US-003(붙여넣기)은 이 훅의 `uploadImages` 를 그대로 부르면 된다 — 업로드 로직을 다시 만들지 말 것.
-- `components/post-editor.tsx`: dragOver/dragLeave/drop 핸들러 + `data-dragging` + `.editor__notice` 렌더, 안내 문구에 드롭 안내 추가.
-- `app/globals.css`: `.editor__source[data-dragging='true']`(--color-accent / --color-accent-soft), `.editor__notice[data-tone]`.
-- 파일 변경: `lib/github.ts`, `lib/editor-images.ts`, `components/use-editor-images.ts`(신규), `components/post-editor.tsx`,
-  `app/globals.css`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+## 2026-08-05 - US-002
+- `/resume/` 신설. `getResume()` → `resumeSections()` 결과를 빌드 타임에 그리는 서버 컴포넌트 한 장 + 표현 컴포넌트 한 개.
+- 파일 변경:
+  - `app/resume/page.tsx` (신규) — h1 'Resume' + `.page-description`, 빈 섹션 필터, 전 섹션이 비면 `.empty-state`
+  - `components/resume-section.tsx` (신규) — `{기간 | 제목 · 부제 | 설명}` 3단을 모든 섹션이 공유
+  - `app/globals.css` — `/* ── 이력서 (/resume) ── */` 블록 추가 (기존 규칙 수정 없음)
+  - `CLAUDE.md` — '이력서' 절에 화면 쪽 3가지(import type / `·` 는 CSS / grid-column 2 ↔ auto) 추가
 - 검증:
-  - `/tmp/editor-images-us002.mjs` — 순수 함수 단언(자리표시자 이스케이프, insertAt 경계, replaceFirst 의 `$&`/미발견,
-    동명 파일 3장 왕복). 전부 통과.
-  - `/tmp/us002-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome(`--window-size=1400,1400`) + CDP 로 실제 DragEvent 발사.
-    18/18 통과: 드래그 강조 `rgb(74,144,247)`, PAT 미설정 시 요청 0건 + 본문 무변경, `video/mp4` 거부,
-    자리표시자 즉시 삽입 → `![스크린샷 1](/images/2026-08-05-스크린샷-1-xxxxxx.png)` 치환, PUT 1건·`branch: main`·
-    base64 디코딩이 원본 바이트와 일치, 3장 드롭 시 one/two/three 순서 유지, 401 → 자리표시자 제거 +
-    '토큰이 유효하지 않습니다…', 텍스트 드롭은 `preventDefault` 안 함.
-  - 스크린샷(`/tmp/us002-editor.png`)으로 안내 문구·본문 삽입 확인. 프리뷰의 이미지는 깨져 보인다 — `/images/…` 가
-    아직 배포 전이라 정상이고 US-004(objectURL)의 대상이다.
-- `npm run typecheck && npm run lint && npm run build` 통과. `/write` First Load 200kB → 202kB.
+  - `npm run typecheck && npm run lint && npm run build` 통과. `/resume` 120 B / First Load 103 kB (공용 번들 그대로, 클라이언트 JS 증가 0)
+  - **실제 빌드 3회**로 데이터 분기를 확인 — (1) 원본: 7섹션이 `SECTION_ORDER` 순서로, 샘플 텍스트 8종이 `out/resume/index.html` 에 존재
+    (2) `awards`·`activities` 항목만 비움: 그 두 제목만 사라지고 나머지 5개 순서 유지, `empty-state` 0건
+    (3) `content/resume.md` 삭제: 섹션 제목 0 + `empty-state` 렌더. 검증 후 파일 복원(`git status` 깨끗)
+  - **headless Chrome + CDP** 로 dark/light × 1200/560/360px 검증 (스크린샷 `/tmp/resume-*.png`):
+    토큰 색 적용(dark `rgb(30,30,46)` / light `rgb(255,255,255)`), 데스크톱 2열 `148px 548px` + 기간·본문 같은 행(top 동일),
+    ≤560px 1열 + `grid-column: auto` 복귀, 세 폭 모두 `scrollWidth === clientWidth`(가로 넘침 없음)
 - **Learnings for future iterations:**
-  - 드롭 좌표 API 는 **뷰포트 밖이면 조용히 null** 이다. headless 기본 창(600px)에서는 에디터가 화면 밖이라
-    폴백(현재 커서)만 타게 된다 — 창을 키우고 `scrollIntoView()` 한 뒤 좌표를 계산해야 실제 경로가 검증된다.
-  - React 는 `dragover` 같은 연속 이벤트의 state 를 동기 flush 하지 않는다. dispatch 직후 `dataset` 을 읽으면
-    "강조가 안 된다" 로 오판한다(80ms 대기로 해결).
-  - 업로드 스텁은 `Runtime.evaluate` 로 `window.fetch` 를 덮어도 된다 — 마운트가 아니라 **사용자 조작 시점**에
-    나가는 요청이라 US-010 의 `addScriptToEvaluateOnNewDocument` 가 필요 없다. 응답에 지연(`setTimeout`)을 주면
-    자리표시자가 보이는 중간 상태를 단언할 수 있다.
-  - `putFile` 을 `putBase64File` 위의 래퍼로 바꾸는 리팩터링은 발행 경로를 건드리지 않는다(인코딩 지점만 이동).
-    바이너리 경로가 필요할 때 컴포넌트에서 `fetch` 를 직접 부르는 것보다 이 방향이 싸다.
+  - **CDP `Runtime.evaluate` 로 `localStorage` 를 만지려면 먼저 그 오리진으로 navigate 해야 한다.** 새 탭은 `about:blank`
+    상태라 `SecurityError: Access is denied for this document` 가 난다. 테마 전환 검증(`hyeonzip-theme` 심고 reload)의 첫 단계는
+    항상 `Page.navigate` 다 — 이 순서를 놓치면 "테마 토글이 안 먹나?" 로 오판한다.
+  - **`--user-data-dir` 이 같은 Chrome 을 두 번 띄우면 두 번째가 SingletonLock 으로 죽는다.** 첫 실행이 느려서
+    `curl localhost:9333/json` 이 실패한 것을 "안 떴다" 로 보고 재실행하면 이 함정에 빠진다. 재실행 대신
+    `for i in $(seq 1 20); do sleep 1; curl -s localhost:9333/json/version >/dev/null && break; done` 로 **기다릴 것**.
+  - **`grep -c` 는 일치 횟수가 아니라 일치한 '줄 수' 다.** Next 의 export HTML 은 통째로 한 줄이라 7개가 있어도 `1` 이 나온다.
+    `out/` 에서 개수를 셀 때는 `grep -o … | wc -l` 을 쓸 것.
+  - **데이터 분기(빈 섹션·파일 없음)는 fixture 를 바꿔 실제로 빌드해 보는 게 가장 싸고 확실하다.** 원본을 `/tmp` 에 복사 →
+    변형 → `npm run build` → `out/` grep → 복원 순서. 빌드가 20초라 3회를 돌려도 부담이 없고, 로더 하네스만으로는
+    "화면이 빈 섹션을 안 그리는가" 를 증명할 수 없다.
+  - **2열 그리드에서 왼쪽 칸이 선택적(null 가능)이면 오른쪽에 `grid-column` 을 명시**해야 줄이 안 밀린다.
+    그리고 1단으로 펴는 media query 에서 `grid-column: auto` 로 되돌리는 것을 같이 해야 한다(안 하면 암묵 열이 생긴다).
+    이 저장소의 `≤560px`(모바일)·`≤900px`(에디터·사이드바) 두 경계 중 본문 그리드는 **560px** 쪽이다.
+  - **장식 문자(`·`, 화살표 등)는 JSX 텍스트가 아니라 CSS `::before/::after` 로 넣는다.** 본문 텍스트에 섞이지 않고,
+    인접 JSX 표현식 사이에 React 가 넣는 `<!-- -->` 때문에 `out/` grep 이 어긋나는 문제도 같이 피한다.
+  - **서버 전용 lib 를 표현 컴포넌트가 볼 때는 `import type` 으로 제한할 것.** 타입만 쓰면 컴파일에서 지워져
+    `node:fs` 모듈이 런타임 의존으로 딸려오지 않는다(`/resume` First Load 가 공용 103kB 그대로인 근거).
+  - `metadata.title` 은 PRD 문구대로 `'Resume'` 로 뒀다. 다른 페이지는 `'포트폴리오 | hyeonZIP'` 처럼 접미사를 붙이는데
+    layout 에 `title.template` 이 없어 자동으로 붙지 않는다 — **US-010(표기 통일) 에서 접미사 관례를 정할지 판단할 것.**
+  - 헤더에 Resume 탭이 아직 없어 `/resume/` 는 URL 직접 입력으로만 닿는다(US-003 담당). 링크가 404 나지 않을 페이지를
+    먼저 만든 상태다.
 ---
 
-## 2026-08-05 - US-003 (클립보드 이미지 붙여넣기)
-- textarea 에 이미지를 붙여넣으면 현재 커서 위치에 US-002 와 **같은** 업로드 흐름이 돈다(업로드 로직 복제 없음).
-- `lib/editor-images.ts`: `pastedImageName(name, timestamp = Date.now())` 추가. 이름이 없거나 브라우저 기본값
-  (`image`/`clipboard`/`unknown`/`untitled`, 확장자·대소문자 무시)이면 `pasted-{타임스탬프}`, 사용자 파일명은 그대로.
-- `components/use-editor-images.ts`: `clipboardImages(clipboard)` 추가 — `DataTransfer` 에서 허용 이미지만 걸러
-  이름을 교체해 돌려준다. **비었으면 이미지가 없다는 뜻**이라 호출부가 이걸로 `preventDefault` 여부를 정한다.
-- `components/post-editor.tsx`: `onPaste` 핸들러 + 안내 문구에 붙여넣기 추가.
-- 파일 변경: `lib/editor-images.ts`, `components/use-editor-images.ts`, `components/post-editor.tsx`,
-  `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+## 2026-08-05 - US-003
+- 헤더 네비를 영문 3탭으로. `NAV_ITEMS` = Blog(`/`) / Portfolio(`/portfolio/`) / Resume(`/resume/`).
+  Blog `match` 는 기존대로 `/`·`/posts`·`/tags`·`/series` 를 덮고, Resume 은 `startsWith('/resume')`.
+  `aria-label='주요 메뉴'`, `data-active`, `aria-current` 는 그대로 뒀다.
+- **좁은 화면 한 줄 유지는 여백 축소만으로 불가능했다.** 360px(headless clientWidth 345)에서
+  변경 전 이미 351px(6px 초과), 영문 3탭이 65px 를 더해 416~432px. 여백을 끝까지 줄여도(패딩 8 / inner gap 4 /
+  nav gap 0 / 링크 padding 4 / write padding 4 = -76px) 356px 라 못 맞춘다.
+  → `≤560px` 에서 `.site-nav__link` 의 padding-inline 을 `--space-1` 로 줄이고 **`.site-header__write` 를 숨겼다.**
+  한 줄에 남길 우선순위는 로고 + 탭 + 테마 토글이고, 소유자용 글쓰기 버튼이 먼저 빠진다
+  (`/write/` 는 URL 로 접근 가능하고 에디터 자체가 넓은 화면용이다). 이유를 CSS 주석과 CLAUDE.md 양쪽에 남겼다.
+- 파일 변경:
+  - `components/site-header.tsx` — `NAV_ITEMS` 라벨 영문화 + Resume 항목 추가
+  - `app/globals.css` — `≤560px` 헤더 블록(링크 padding-inline 축소 + 글쓰기 버튼 숨김 + 이유 주석)
+  - `CLAUDE.md` — 헤더 절에 `NAV_ITEMS` 구성·Blog match 범위·좁은 화면 우선순위 추가
 - 검증:
-  - `/tmp/editor-images-us003.mjs` — 순수 함수 19건 통과(기본값 9종 치환, 사용자 이름 유지, 기본 timestamp 가
-    `Date.now()` 범위 안, 확장자 없는 `pasted-…` 이름도 MIME 표에서 `.png`/`.jpg`, 자리표시자↔결과 왕복, 한글 slug).
-  - `/tmp/us003-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP 로 실제 `ClipboardEvent` 발사. 25/25 통과:
-    텍스트/`video/mp4` 붙여넣기는 `defaultPrevented=false` + 요청 0건 + 본문 무변경, PAT 미설정 시 자리표시자 없이
-    토큰 안내, 커서 index 3 에 자리표시자 삽입 → `![pasted-…](/images/2026-08-05-pasted-…-t3drjz.png)` 치환,
-    PUT 1건·`branch: main`·base64 가 원본 PNG 바이트와 일치, `설계도.png` 이름 유지, 3장 순서 유지,
-    401 → 자리표시자 제거 + '토큰이 유효하지 않습니다', 텍스트+이미지 혼합 클립보드는 이미지 경로.
-- `npm run typecheck && npm run lint && npm run build` 통과. `/write` First Load 202kB 유지(순수 규칙만 추가).
+  - `npm run typecheck && npm run lint && npm run build` 통과. First Load JS 수치 변화 없음(`/` 107kB 그대로)
+  - **headless Chrome + CDP 27건 전부 통과**: 탭 3개 라벨/href, `aria-label` 유지,
+    경로 6종(`/`·`/posts/[slug]`·`/tags`·`/series`·`/portfolio`·`/portfolio/[slug]`·`/resume`) 활성 탭 정확히 1개,
+    활성 탭이 `--color-accent`(#4a90f7) 사용, 360/400/560/561/900/1200px 에서 한 줄 + `scrollWidth<=clientWidth` +
+    항목 겹침 없음, 글쓰기 버튼 숨김이 560/561 경계 양쪽에서 정확, 정적 HTML 에 `/resume/` 링크 존재 +
+    한글 탭 라벨 부재, 360px light/dark 양쪽 한 줄. 스크린샷 `/tmp/us003-header-{360,1200}.png`
+  - **변이 5종이 모두 검출됨**: Resume 탭 제거 2건 / Blog match 에서 `/tags` 누락 1건 /
+    좁은 화면 CSS 되돌림 7건 / `aria-label` 변경 1건 / Resume match 오타 1건
 - **Learnings for future iterations:**
-  - **`File.name` 은 읽기 전용이다.** 파일명을 바꾸려면 `new File([file], name, { type: file.type })` 으로 다시 만든다.
-    원본 Blob 을 참조하므로 바이트 복사가 아니다 — 큰 이미지에서도 싸다.
-  - **`preventDefault` 조건과 '무엇을 업로드할지' 판단은 같은 함수 하나로 끝내는 게 안전하다.** 두 번 판정하면
-    (예: 컴포넌트에서 `types.includes('Files')`, 훅에서 MIME 필터) 규칙이 갈라져 텍스트 붙여넣기를 막는 사고가 난다.
-  - **CDP 로 붙여넣기를 검증할 수 있다**: `new DataTransfer()` + `items.add(new File(...))` 를
-    `new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })` 에 실어 textarea 에
-    `dispatchEvent` 하면 React `onPaste` 가 그대로 탄다. 막았는지는 `event.defaultPrevented` 로 읽는다.
-  - **React 제어 textarea 에 값을 심을 땐 네이티브 setter 를 거친다**:
-    `Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, text)` 후
-    `input` 이벤트 dispatch. `ta.value = …` 만 하면 React state 가 안 바뀌어 다음 렌더에 되돌아간다.
-    커서(`selectionStart`)는 그 다음에 놓아야 한다.
-  - **삽입 위치 단언은 개행 앞뒤 인덱스를 헷갈리기 쉽다.** `'앞부분\n뒷부분'` 의 index 3 은 개행 **앞**,
-    4 는 개행 **뒤**다. 첫 실행의 2건 실패는 코드가 아니라 기대값 오프바이원이었다.
-  - 붙여넣기에는 '허용 외 형식' 안내가 없다(막지 않는 게 우선이라 조용히 기본 동작에 맡긴다). 드롭에는 있다 —
-    두 경로의 안내가 다르다는 걸 알고 손댈 것.
+  - **'한 줄인가' 는 `top` 이 아니라 세로 중심으로 판정한다.** `align-items: center` 라 높이가 다른 형제
+    (링크 34px vs 글쓰기 버튼 29px vs 토글 36px)의 `top` 은 원래 다르다. 첫 시도에서 `top` 동일로 단언해
+    1200px 까지 전부 FAIL 이 나왔고 하마터면 "내 변경이 헤더를 깨뜨렸다" 로 오판할 뻔했다.
+  - **변경 전 수치를 재빌드 없이 얻는 법**: CDP 에서 DOM 을 옛 상태로 되돌린다(라벨 텍스트를 한글로 바꾸고
+    새로 추가한 노드를 `remove()`). CSS 가 동일하므로 before/after 를 한 번에 비교할 수 있고,
+    "초과가 원래 있었는지 / 내 변경이 얼마를 더했는지" 가 갈린다.
+  - **`display: none` 요소는 `getBoundingClientRect()` 가 전부 0** 이라 좌표 기반 단언을 조용히 통과한다.
+    항목 목록을 만들 때 `getComputedStyle(el).display !== 'none'` 으로 먼저 거를 것.
+  - **변이 검증에서 '실패 0건' 이면 하네스보다 변이 적용을 먼저 의심할 것.** perl `s|…|…|` 안의 `\|\|` 는
+    빈 분기 교대가 돼 위치 0 의 빈 문자열에 매칭되고 파일이 그대로 남는다. `diff` 로 확인 후
+    `s{…}{…}` 로 바꿔 다시 돌리니 바로 잡혔다.
+  - **US-011(글쓰기 버튼 dev 전용)과 겹치는 지점이 생겼다.** 지금은 `≤560px` 에서 CSS 로 숨기고,
+    US-011 은 `NODE_ENV` 로 렌더 자체를 막는다. US-011 을 할 때 이 media query 규칙은 그대로 둬도 되지만
+    (dev 에서 좁은 화면일 때 여전히 필요하다) **out/ 에서 `/write/` 링크 부재를 단언하는 검사와 충돌하지 않는지** 볼 것.
+  - **US-010(표기 통일) 로 넘길 것**: `/resume/` 의 `metadata.title` 이 `'Resume'` 이라 다른 페이지의
+    `'… | hyeonZIP'` 접미사 관례와 다르다(layout 에 `title.template` 이 없다). 헤더 라벨은 이제 영문이지만
+    글쓰기 버튼 문구('글쓰기')와 `aria-label`('주요 메뉴')은 한글로 남아 있다 — US-010 범위인지 판단이 필요하다.
 ---
 
-## 2026-08-05 - US-004 (프리뷰에서 업로드 이미지 즉시 표시)
-- 방금 올린 이미지는 Pages 배포 전이라 `/images/…` 가 404 라서 **에디터 프리뷰에서만** objectURL 로 갈아끼운다.
-  발행되는 본문(textarea 값 = 커밋될 마크다운)은 `/images/…` 그대로다.
-- `lib/editor-images.ts`: `ImageSrcOverrides`(= `ReadonlyMap<string,string>`) 타입 + `overrideImageSources(html, overrides)`
-  순수 함수 추가. `<img …>` 태그를 찾아 그 안의 `src="…"` 만, **매핑에 있는 URL 일 때만** 바꾼다.
-  조회는 원본 키 → `decodeURI(src)` 순서(렌더러가 한글 URL 을 percent-encoding 한다). 치환은 콜백이라 `$&` 안전.
-- `components/use-editor-images.ts`: `previewSources` state(업로드 성공 시 `{공개 URL → objectURL}` 추가) +
-  만든 objectURL 을 ref 에 모아 **언마운트 effect 에서 전부 revoke**. 훅이 반환값에 `previewSources` 를 더했다.
-- `components/markdown-preview.tsx`: 선택적 `srcOverrides` prop. `renderMarkdown` memo 와 치환 memo 를 분리했다.
-  **`components/markdown-content.tsx` 는 손대지 않았다** — 발행 글 렌더는 이 규칙을 모른다(요구사항).
-- `components/post-editor.tsx`: 훅의 `previewSources` 를 `MarkdownPreview` 에 넘기기만 한다(업로드 흐름은 여전히 훅 소관).
-- 파일 변경: `lib/editor-images.ts`, `components/use-editor-images.ts`, `components/markdown-preview.tsx`,
-  `components/post-editor.tsx`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+## 2026-08-05 - US-004
+- 인쇄 규칙의 단일 출처(`@media print`)와 PDF 버튼 컴포넌트를 만들었다. 배치는 US-005/006 담당이라 소비자는 아직 없다.
+- 파일 변경:
+  - `components/print-button.tsx` (신규) — `'use client'`, `window.print()` 호출 한 줄. `.print-button .print-hide`
+  - `app/globals.css` — `.print-button` 화면 스타일(`.portfolio-link` 톤) + 파일 끝에 `@media print` 블록
+  - `CLAUDE.md` — `## 인쇄 / PDF 저장` 절 추가
+- `@media print` 블록 구성:
+  - `--color-*`/`--code-*` 를 라이트 값으로 재정의(`:root, [data-theme='dark'], [data-theme='light']`) + `body { background:#fff; color:#000 }`
+  - 숨김 6종: `.site-header` / `.theme-toggle` / `.print-hide` / `.comments` / `.post-stats` / `.blog-sidebar` (`display:none !important`)
+  - `.site-main { max-width:none; padding:0 }` · `.blog-layout, .editor { width:auto; margin-inline:0 }` (용지 폭 다 쓰기)
+  - `.site-shell { min-height: 0 }` — `100vh` 가 용지 높이로 잡혀 빈 페이지가 생기는 걸 막는다
+  - `break-inside: avoid`(섹션·카드·코드블럭·표·이미지) / `break-after: avoid`(h1~h4)
+  - 링크는 `color: inherit; text-decoration: none` + `a::after { content: none }` (URL 을 괄호로 덧붙이지 않는다)
 - 검증:
-  - `/tmp/editor-images-us004.mjs` — 순수 함수 11건 통과(빈 매핑 → 원본 반환, 매핑 밖 URL·`<a href>`·코드 스팬·
-    빈 src(자리표시자) 유지, 한글 percent-encoding src 치환, `$&` 를 포함한 replacement, 깨진 percent-encoding 안전,
-    여러 장 개별 치환, 원문 마크다운 불변). 실제 `renderMarkdown()` 출력으로 단언했다.
-  - `/tmp/us004-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP 13/13 통과:
-    드롭 → 자리표시자 → 치환 뒤 프리뷰 `<img src>` 가 `blob:…` 이고 `naturalWidth > 0`(실제로 그려짐),
-    매핑 밖 `![기존](/images/old.png)` 은 src 유지 + `naturalWidth === 0`(배포 전 404 재현),
-    본문 문자열에 `blob:` 이 새지 않음, PUT 1건, 본문을 비웠다 다시 붙여넣어도 매핑 유지,
-    `/portfolio/` 로 클라이언트 내비게이션 시 `URL.revokeObjectURL` 1건. 스크린샷 `/tmp/us004-preview.png`.
-- `npm run typecheck && npm run lint && npm run build` 통과. `/write` First Load 202kB 유지.
+  - `npm run typecheck && npm run lint && npm run build` 통과. **First Load JS 전 페이지 동일**(`/` 107kB · `/portfolio` 106kB ·
+    `/posts/[slug]` 110kB · `/resume` 120 B/103kB) — 화면 렌더 무영향의 근거
+  - **CDP `Emulation.setEmulatedMedia` 55건 통과**: dark 테마인 채로 print 에뮬레이션 → 흰 배경·검은 글자·헤더/토글/버튼 숨김·
+    `.site-main` 폭 = 용지 폭(1400=1400), `screen` 복귀 시 전부 원상태, 글 상세(댓글 숨김·`.markdown a` 검정+무밑줄·
+    `.codeblock` break-inside·`--code-text` 검정), `/tags`(사이드바 숨김·`.blog-layout` margin 0·용지 폭 전체), light 테마 동일.
+    클릭 → `window.print()` 1회(스텁 카운트). 스크린샷 `/tmp/us004-resume-print.png`
+  - **변이 8종 전부 검출**: 토큰 재정의 제거 4건 / `.site-header` 제거 2건 / `.print-hide` 제거 2건 /
+    `.site-main` 해제 제거 5건 / 음수 margin 해제 제거 3건 / break 규칙 제거 6건 / `.markdown a` 누락 1건 /
+    `@media print` 밖으로 누출 2건(화면 검사가 잡는다)
 - **Learnings for future iterations:**
-  - **렌더된 HTML 의 URL 은 percent-encoding 되어 있다.** `mdast-util-to-hast` 가 `normalizeUri` 를 태워서
-    한글 파일명이 `%EC%8A…` 로 나온다. 매핑 조회를 원본 키로만 하면 ASCII 파일명에서만 통과하는 버그가 된다 —
-    이 저장소는 slug 에 한글을 남기므로(`slugify` 가 `\p{L}` 을 유지) 실사용의 대부분이 여기에 걸린다.
-  - **CDP 로 이미지 표시를 단언할 땐 `naturalWidth`** 를 볼 것. `src` 만 보면 "objectURL 이 붙었지만 못 그리는" 상태를
-    놓친다. 반대로 매핑 밖 이미지의 `naturalWidth === 0` 은 이 스토리가 왜 필요한지를 그대로 보여주는 단언이다.
-  - **언마운트 검증은 `<Link>` 클릭으로.** `/write` 에서 헤더의 `/portfolio/` 를 클릭하면 클라이언트 내비게이션으로
-    `PostEditor` 가 언마운트된다. `URL.revokeObjectURL` 을 감싸 호출을 세면 정리 여부가 그대로 보인다.
-    (헤더에 `/tags/` 링크는 없다 — 블로그 탭이 `/` 다. 링크 href 는 `out/write/index.html` 을 grep 해서 확인할 것.)
-  - 훅이 상태를 하나 더 들면 반환값만 늘리고 컴포넌트는 그대로 넘기게 두는 게 싸다 —
-    `post-editor.tsx` 는 여전히 objectURL 도 revoke 도 모른다.
+  - **인쇄 CSS 는 CDP `Emulation.setEmulatedMedia {media:'print'}` + `getComputedStyle` 로 전부 검증된다.**
+    인쇄 대화상자를 띄울 필요가 없고, `media:'screen'` 으로 되돌려 **"규칙이 밖으로 새지 않았는가"까지 같은 하네스**로 본다.
+    이 override 는 **WebSocket 세션이 끊겨도 남으므로** 하네스 시작에서 `media: ''` 로 먼저 지울 것 —
+    안 지우면 다음 실행의 첫 검사가 "화면인데 배경이 희다" 로 이상하게 실패한다(실제로 겪었다).
+  - **빌드 산출물 CSS(`out/_next/static/css/*.css`)를 직접 고치면 변이 검증에 재빌드가 필요 없다.** 검증 대상이
+    CSS 규칙 자체라 결과가 같고 8종이 2분이면 끝난다(재빌드였다면 3분+). Next 가 `page-break-*` 접두사를 붙여주므로
+    변이 패턴은 **빌드된 문자열을 먼저 보고** 쓸 것. 끝나면 원본 문자열로 되돌려 `==` 로 확인한다.
+  - **CSS 치환에 perl `s{…}{…}` 를 쓰지 말 것.** 이 저장소 CSS 는 중괄호투성이라 replacement 안의 `{`/`}` 가
+    구분자와 짝이 안 맞아 "Substitution replacement not terminated" 가 난다(US-003 의 `\|\|` 사고와 같은 계열).
+    **python `str.replace` + `if old not in text: 못 찾음 보고`** 가 안전하다 — 변이가 안 먹은 것을
+    "하네스가 못 잡는다" 로 오독하는 경로를 원천 차단한다.
+  - **`display: inline-flex` 는 flex 컨테이너의 자식이면 computed 값이 `flex` 다**(blockify).
+    `.theme-toggle`(부모 `.site-header__inner` 가 flex)은 `flex`, `.print-button`(부모가 블록)은 `inline-flex` 로 읽힌다 —
+    "CSS 가 안 먹었나?" 로 오판하기 쉽다.
+  - **테마를 바꾼 직후 `getComputedStyle` 은 transition 때문에 이전 값을 준다**(`body` 에 120ms transition).
+    앞선 실행이 localStorage 에 남긴 테마와 다른 값을 심을 때만 드러나서, **하네스를 두 번째 돌릴 때 처음 실패**한다.
+    테마 변경 후 400ms 대기를 기본으로 넣을 것.
+  - **본문 마크다운에 링크가 하나도 없다**(`content/posts/*.md` 전체). `.markdown a` 같은 규칙은 셀렉터로 못 찾으니
+    임시 노드를 심어(`__probeLink`) 확인한다. 조건부 렌더라 페이지에 없는 `.post-stats`/`.comments`/`.blog-sidebar` 도 같은 방식.
+  - **US-005/006 이 받아갈 것**: 버튼은 `<PrintButton />` 하나만 놓으면 되고(인쇄 시 자기 자신은 `.print-hide` 로 빠진다),
+    `/resume` 에 붙이면 페이지 크기가 120 B → **305 B** 가 된다(클라이언트 컴포넌트 payload, First Load 는 103kB 그대로).
+    포트폴리오 상세의 **외부 링크 URL 노출**과 **코드블럭 줄바꿈**은 US-006 범위라 이번 블록에 넣지 않았다.
+  - **푸터(`.site-footer`)는 숨기지 않았다** — AC 의 숨김 목록에 없어서다. 인쇄물 마지막 줄에 `© hyeonZIP` 이 남는다.
+    US-005 의 인쇄 미리보기 확인에서 거슬리면 그때 `.print-hide` 를 달거나 숨김 목록에 추가할 것(규칙은 이미 한 곳에 있다).
 ---
 
-## 2026-08-05 - US-005 (태그·시리즈 사이드바 컴포넌트)
-- `components/blog-sidebar.tsx` 신설 — 블로그 뷰 우측에 붙을 태그·시리즈 목록.
-  `{ tags: TagCount[]; series: SeriesSummary[] }` 만 받는 **순수 표현 서버 컴포넌트**('use client' 없음, 훅 없음).
-  임포트는 `@/lib/tags`(`tagHref`) + `@/lib/series`(`seriesHref`) 뿐 — `lib/posts.ts` 는 건드리지 않는다.
-  섹션이 비면 미렌더, **둘 다 비면 `null`**. props 순서를 그대로 쓰고 재정렬하지 않는다.
-  선택 항목 강조는 의도적으로 없다(`useSearchParams()` 를 쓰면 클라이언트 컴포넌트가 된다 — PRD 범위 제외).
-- `app/globals.css`: `.blog-sidebar` / `__title` / `__list` / `__item` / `__label` / `__count` 규칙 추가.
-  색·간격·라운드는 전부 토큰(`--color-text-muted`, `--space-6`, `--radius-sm`, `--color-surface-hover`, `--color-accent`).
-  **배치(2단 레이아웃·900px 이하 숨김)는 여기 없다** — US-006 의 `.blog-layout` 몫이고 컴포넌트/CSS 주석에 남겼다.
-- 파일 변경: `components/blog-sidebar.tsx`(신규), `app/globals.css`, `CLAUDE.md`,
-  `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+## 2026-08-05 - US-005
+- `/resume/` 제목 줄에 `<PrintButton />` 을 배치했다. US-004 가 만든 인쇄 규칙의 **첫 소비자**라
+  페이지 쪽 코드는 버튼 한 줄 + 제목 줄 레이아웃뿐이고, 인쇄물의 모양은 여전히 `@media print` 한 곳에 있다.
+- 파일 변경:
+  - `app/resume/page.tsx` — `.page-header` 로 `<h1 class="page-title">` + `<PrintButton />` 을 한 줄로 묶음
+  - `app/globals.css` — 공통 텍스트 절에 `.page-header`(+ `.page-header .page-title { margin-bottom: 0 }`) 추가,
+    `@media print` 숨김 목록에 `.site-footer` 추가
+  - `CLAUDE.md` — 인쇄 절(숨김 목록에 푸터 / `.page-header` 배치 / 페이지는 인쇄를 모른다),
+    이력서 절(제목 줄 구성 / `--resume-period-width` 의 A4 예산)
+- **푸터를 인쇄 숨김 목록에 넣었다.** US-004 는 AC 목록에 없어 남겨뒀지만, US-005 의 AC 는 '이력 내용만 남는다' 다 —
+  이력서 PDF 마지막 줄에 `© hyeonZIP` 이 남는 건 그 문구와 어긋난다. 규칙은 이미 한 곳이라 한 줄 추가로 끝났고
+  US-006(포트폴리오 인쇄)에도 같이 적용된다.
 - 검증:
-  - 아직 어떤 페이지도 이 컴포넌트를 쓰지 않아 빌드 산출물에 나오지 않는다 → `app/page.tsx` 에 **임시로**
-    4가지 props 조합(정상 / `tags={[]}` / `series={[]}` / 둘 다 `[]`)을 붙여 빌드하고 `out/index.html` 을 단언한 뒤 원복.
-    13건 통과: 빈 섹션 미렌더 3종(둘 다 비면 `<aside>` 자체가 없음), 태그 순서·배지가 `/tags/` 클라우드와 동일,
-    시리즈 순서·개수가 `/series/` 목록과 동일, 링크가 `tagHref`/`seriesHref` 규칙(한글 percent-encoding, 공백 `%20`),
-    `data-selected`/`aria-current` 없음.
-  - `/tmp/us005-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP 12/12 통과:
-    클래스가 실제로 매칭되는지 computed style 로 확인(`gap 32px = --space-6`, `border-radius 6px = --radius-sm`,
-    `color rgb(154,154,176) = --color-text-muted`, `tabular-nums`), `data-theme='light'` 로 바꾸면 색이 토큰을 따라 전환,
-    `Input.dispatchMouseEvent` hover 에서 accent + surface-hover, 사이드바 태그 클릭 → `/tags/?tag=…` 이동 +
-    그 뷰에서 해당 칩이 선택 상태. 스크린샷 `/tmp/us005-sidebar.png`.
-- `npm run typecheck && npm run lint && npm run build` 통과. `/` First Load 107kB — **사이드바를 붙인 빌드에서도 같았다**
-  (서버 컴포넌트라 클라이언트 JS 가 0).
+  - `npm run typecheck && npm run lint && npm run build` 통과. `/resume` 120 B → **305 B** / First Load 103kB
+    (US-004 가 예측한 수치와 정확히 일치). 다른 페이지 수치 변화 없음
+  - **CDP 52건 전부 통과** — 화면(버튼 존재·라벨·`.print-hide`·제목과 세로 중심 동일·제목 오른쪽·클릭 시 `window.print()` 1회),
+    다크 테마인 채로 print 에뮬레이션(흰 배경·검은 글자·헤더/네비/토글/PDF버튼/푸터 안 보임·7개 섹션과 9개 항목은 남음·
+    `.resume-section`/`.resume-entry` break-inside avoid·`.site-main` 폭 해제·인쇄용 토큰 색),
+    A4 3종 폭(794/718/624px)에서 가로 스크롤 0 + 넘치는 요소 0, light 테마 동일,
+    `screen` 복귀 후 화면 원상태(규칙 누출 없음). 인쇄 미리보기 스크린샷 `/tmp/us005-resume-print.png`
+  - **변이 12종 전부 검출**: 소스 변이 2종(`<PrintButton />` 제거 → 하네스 크래시 / `.print-hide` 제거 → 3건)은 재빌드해서,
+    CSS 변이 10종(`.page-header` 평평·title 여백 복원·푸터/헤더 숨김 제거·break-inside 제거·`.site-main` 해제 제거·
+    기간 열 620px 로 A4 넘침·`@media print` 밖 누출)은 빌드 산출물 직접 수정으로.
 - **Learnings for future iterations:**
-  - **아직 소비자가 없는 컴포넌트는 "임시로 페이지에 붙여 빌드 → 산출물 단언 → 원복" 으로 검증한다.**
-    props 조합을 여러 개 나란히 렌더하면 빌드 한 번으로 분기(빈 배열·null 반환)를 전부 볼 수 있다.
-    Node 의 타입 스트리핑은 **JSX 를 지원하지 않아** `.tsx` 를 `/tmp` 하네스로 부르는 방법은 통하지 않는다
-    (`lib/*.ts` 순수 모듈만 그 방법이 된다).
-  - **CSS 클래스 오타는 typecheck·lint·build 를 전부 통과한다.** 새 클래스는 headless 에서
-    `getComputedStyle` 값이 토큰과 같은지 한 번 읽어 확인할 것 — 스타일이 통째로 안 먹는 사고가 조용히 지나간다.
-  - **hover 검증은 `Input.dispatchMouseEvent {type:'mouseMoved'}`** 로 된다(`:hover` 는 JS 로 못 건다).
-    `scrollIntoView` 로 뷰포트 안에 넣고 rect 중심 좌표를 쓸 것. transition 때문에 400ms 기다린 뒤 읽는다.
-  - **out/ 을 정규식으로 검증할 때 React 의 `<!-- -->` 를 또 만났다.** `글 {count}개` 는
-    `글 <!-- -->2<!-- -->개` 로 나온다 — `(\d+)` 로 바로 잡으려 하지 말고 `(.*?)` 로 받아 숫자만 추릴 것.
-  - 문자열 마커로 HTML 을 `split` 할 때 그 마커가 `aria-labelledby` 와 `id` 양쪽에 있으면 조각이 3개가 된다.
-    섹션 단위로 자를 땐 `<section ...>...</section>` 을 `re.findall` 하는 쪽이 안전하다.
-  - **US-006 로 넘기는 것**: 2단 레이아웃(`--wide-width` + 음수 `margin-inline`, 에디터 `.editor` 패턴 재사용),
-    900px 이하 숨김 media query, `/`·`/tags/`·`/series/` 세 페이지에서 `getAllTags()`/`getAllSeries()` 호출 후 props 전달.
-    `/tags/`·`/series/` 는 `<Suspense>` 바깥의 정적 영역에 둬야 한다. `app/page.tsx` 를 이번에 임시 수정했다가
-    원복했으므로 diff 에는 남아 있지 않다.
+  - **`out/` HTML 을 고친 변이는 React 가 hydration 에서 되돌린다.** `<button>` 을 지웠는데 하네스가 통과하길래
+    "검사가 허술한가" 싶었지만, RSC payload 에 남아 있어 마운트 후 다시 그려진 것이었다(대신 hydration mismatch 때문에
+    **엉뚱한 검사 3건**이 실패해 '검출된 것처럼' 보였다 — 더 나쁘다). 소스를 고쳐 재빌드하니 바로 크래시로 잡혔다.
+    **CSS 규칙 변이만 산출물 직접 수정이 유효하다**(US-004 의 방식은 CSS 전용이었기 때문에 맞았다).
+  - **`display: none` 은 조상에만 걸리고 자손의 computed 값은 안 바꾼다.** `.site-header` 를 숨긴 뒤
+    `getComputedStyle(.site-nav).display === 'none'` 을 단언해 유일한 FAIL 이 났다 — 코드가 아니라 단언이 틀렸다.
+    숨김 여부는 **자기 자신의 computed display** 로, 렌더 여부는 **rect** 로 본다.
+  - **A4 잘림은 폭을 3종으로 재현하고 요소별 `right` 까지 본다.** `scrollWidth <= clientWidth` 만 보면
+    `overflow: hidden` 이나 잘린 그리드를 통과시킨다. 기간 열을 620px 로 키운 변이가 이걸 실제로 잡았다
+    (`.resume-entry` 는 `148px 1fr` 이라 A4 1in 여백 기준 624px 에서도 본문 열이 437px 남는다).
+  - **US-006 이 받아갈 것**: `.page-header` 를 그대로 재사용하면 `/portfolio/` 목록의 제목 줄이 끝난다.
+    상세는 `.portfolio-header`(세로 flex)라 제목 줄만 `.page-header` 로 감싸거나 버튼을 링크 줄에 붙이는 판단이 필요하다.
+    푸터는 이미 숨겨져 있고, 남은 건 AC 의 **`.portfolio-grid` 1열 펴기 · 외부 링크 URL 노출 · 코드블럭 줄바꿈** 3가지다.
 ---
 
-## 2026-08-05 - US-006 (블로그 3개 뷰에 사이드바 레이아웃 적용)
-- `/`, `/tags/`, `/series/` 세 뷰가 같은 2단 배치(본문 + 우측 태그·시리즈 사이드바)를 쓴다.
-- `components/blog-layout.tsx`(신규) — `{ tags, series, children }` 만 받아
-  `.blog-layout > (.blog-layout__main + <BlogSidebar>)` 를 그리는 **순수 표현 서버 컴포넌트**.
-  세 페이지가 마크업을 복사하지 않게 하려는 것이고, 훅이 없어야 US-005 의 "번들 0" 성질이 유지된다.
-- 세 페이지는 `Promise.all` 로 `getAllTags()`/`getAllSeries()` 를 마저 부르고 props 로 넘긴다
-  (`/tags/` 는 series 를, `/series/` 는 tags 를, `/` 는 둘 다 새로 부른다). 별도 JSON 인덱스 없음.
-  `<Suspense>` 가 `children` 안이라 사이드바는 경계 **바깥**의 정적 영역에 자동으로 남는다.
-- `app/globals.css` `.blog-layout` — 에디터(`.editor`)와 같은 음수 `margin-inline` 패턴.
-  폭 = `min(--wide-width, 100% + --space-6 + 220px, 100vw - 2*--space-6)`,
-  `:not(:has(.blog-sidebar))` 1단 폴백, `@media (max-width: 900px)` 에서 사이드바 숨김 + 1단.
-- 파일 변경: `components/blog-layout.tsx`(신규), `app/page.tsx`, `app/tags/page.tsx`, `app/series/page.tsx`,
-  `app/globals.css`, `CLAUDE.md`, `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
+## 2026-08-05 - US-006
+- `/portfolio/` 목록과 `/portfolio/[slug]/` 상세에 `<PrintButton />` 을 배치하고, 포트폴리오 인쇄 규칙을
+  `@media print` 블록에 추가했다. US-004 가 만든 단일 출처를 그대로 쓰므로 페이지 쪽 코드는 버튼 한 줄뿐이다.
+- 파일 변경:
+  - `app/portfolio/page.tsx` — 제목 줄을 `.page-header`(제목 + PDF 버튼)로 묶음
+  - `app/portfolio/[slug]/page.tsx` — `.portfolio-header` 안의 **제목 줄만** `.page-header` 로 묶음
+    (기간·요약·칩·링크는 세로 흐름 그대로)
+  - `app/globals.css` — `.portfolio-header .page-header { margin-bottom: 0 }`(화면) +
+    `@media print` 에 포트폴리오 5종 규칙
+  - `CLAUDE.md` — 인쇄 절(링크 URL 노출 / 가로 스크롤 요소 / 카드 그리드), 포트폴리오 절(제목 줄 구성)
+- `@media print` 에 추가한 것:
+  - `.portfolio-grid { grid-template-columns: 1fr }` — 용지에서 1열
+  - `.portfolio-card__thumb { aspect-ratio: auto; height: 140px }` — 1열이 되면 16/9 썸네일이 ~440px 라
+    카드 한 장이 한 페이지를 먹는다. 높이만 묶고 잘라내기는 기존 `object-fit: cover` 에 맡긴다
+  - `img { max-width: 100% }`
+  - `.portfolio-links { flex-direction: column }` + `.portfolio-link { display: block; … }` +
+    **`.portfolio-link::after { content: ' ' attr(href) }`** — 종이에서 누를 수 없으니 주소를 글자로 덧붙인다.
+    표시 이름은 로더의 `LINK_LABELS` 가 그린 텍스트 그대로고 CSS 는 라벨을 만들지 않는다. 화살표(↗)는 숨긴다
+  - `.codeblock pre { overflow-x: visible }` + `pre/code { white-space: pre-wrap }` — 종이에는 가로 스크롤이 없다
 - 검증:
-  - `out/` 3개 페이지 마크업 단언 — 레이아웃/사이드바 각 1개, 항목 8건(태그 6 + 시리즈 2)이
-    `/tags/`·`/series/` 와 같은 순서·개수·href, `<aside>` 가 `<!--/$-->` 뒤이며 어떤 Suspense 경계 안에도 없음.
-  - `/tmp/us006-verify.mjs` — out/ 을 8931 에 서빙 → headless Chrome + CDP **58/58 통과**:
-    1400px 세 뷰 모두 `display:flex` + 본문 720 + gap 32 + 사이드바 220 = 972, `margin-left: -126px` 로
-    뷰포트 정가운데, 사이드바가 본문 오른쪽·상단 정렬; 900/768/375px 에서 사이드바 `display:none` +
-    `margin-left: 0` + 1단; 901px 경계에서는 2단 유지 + 폭이 `100vw-64` 로 축소; 모든 폭에서 가로 스크롤 없음;
-    `<aside>` 를 지우면 `:has` 폴백으로 1단 + 본문 720 유지; 사이드바 시리즈 링크 클릭 → `/series/?series=…`
-    이동 + 그 뷰에도 사이드바 + 선택 강조. 스크린샷 `/tmp/us006-blog-sidebar.png`, `/tmp/us006-narrow.png`.
-- `npm run typecheck && npm run lint && npm run build` 통과.
-  First Load JS 변화 없음(`/` 107kB, `/tags` 108kB, `/series` 109kB) — 서버 컴포넌트라 클라이언트 JS 가 0.
+  - `npm run typecheck && npm run lint && npm run build` 통과.
+    `/portfolio` 163 B → **321 B**, `/portfolio/[slug]` 658 B → **760 B**(클라이언트 버튼 payload),
+    **First Load JS 는 106kB / 103kB 그대로**(`/resume` 가 120 B → 305 B 였던 것과 같은 폭)
+  - **CDP 79건 전부 통과**: 화면(버튼·라벨·`.print-hide`·제목과 세로 중심 일치·오른쪽 배치·클릭 시 `window.print()` 1회·
+    상세 제목 줄 여백 0·그리드 2열 유지·링크 알약/화살표/URL 없음·코드블럭 가로 스크롤),
+    다크 테마인 채로 print 에뮬레이션(흰 배경·검은 글자·헤더/푸터/토글/PDF버튼 숨김·그리드 1열이 컨테이너 폭 전부·
+    카드 `break-inside: avoid`·썸네일 `max-width:100%` + 높이 140px·카드 높이 < A4 절반·
+    링크 세로 + 블록 + URL 덧붙임 + 라벨 `["GitHub","데모"]` 유지·코드블럭 `pre-wrap` + `scrollWidth<=clientWidth`),
+    A4 3종 폭(794/718/624) × 3페이지(목록·상세 2종)에서 가로 스크롤 0 + 용지 밖 요소 0,
+    라이트 테마 동일, `screen` 복귀 후 화면 원상태. 스크린샷 `/tmp/us006-portfolio-{list,detail}-print.png`
+  - **변이 12종 전부 검출**: CSS 10종(그리드 1열 제거 2건 / URL 덧붙임 제거 3건 / 링크 세로 제거 2건 /
+    `img` 최대폭 제거 1건 / 코드 줄바꿈 제거 3건 / 링크 블록 해제 1건 / 화살표 숨김 제거 1건 /
+    썸네일 높이 제한 제거 2건 / 상세 제목 줄 여백 제거 1건 / 인쇄 규칙 누출 12건),
+    소스 2종(목록 `<PrintButton />` 제거 8건 / 상세 제거 7건, 각각 재빌드)
 - **Learnings for future iterations:**
-  - **첫 구현은 폭 기준을 틀렸고 CDP 단언이 잡았다.** `--content-width`(768) 로 2단 폭을 잡으면 본문 칸이
-    768 이 되는데, `.site-main` 은 그 안에 `--space-5` 패딩이 있어 원래 본문 폭은 **720** 이다.
-    글 목록만 48px 넓어져 상세 페이지와 어긋난다 — `calc(100% + …)` 로 바꿔 해결했다.
-    "폭이 그럴듯해 보이는지" 가 아니라 **기존 화면과 같은 수치인지**를 단언할 것.
-  - **`:has()` 로 "자식이 null 인 경우" 를 레이아웃이 받을 수 있다.** 부모에서 `tags.length === 0 && …` 을
-    다시 판정하면 빈 상태 규칙이 두 곳으로 갈라진다. 브라우저에서 `<aside>` 를 지워 폴백을 그대로 검증했다.
-  - **음수 `margin-inline` 을 쓰면 폭마다 가로 스크롤을 확인할 것**(`scrollWidth <= clientWidth`).
-    `100vw` 는 스크롤바를 포함하므로 `calc(100vw - 2*--space-6)` 같은 여유가 없으면 실기기에서 넘친다.
-  - **media query 는 경계 양쪽을 본다**(900 = 숨김, 901 = 2단). `Emulation.setDeviceMetricsOverride` 로
-    폭만 바꿔 같은 단언을 재사용하면 된다.
-  - 헤더(`.site-header__inner`, 768)는 여전히 좁아서 2단 뷰에서는 본문 왼쪽 끝이 로고보다 왼쪽에 온다.
-    `/write`(에디터)가 이미 같은 모양이라 이 저장소에서는 일관된 동작이다 — 바꾸려면 헤더 폭도 같이 정해야 한다.
-  - **US-007~009 는 코드가 아니라 `.claude/skills/*/SKILL.md` 문서 스토리다.** 앱 소스가 바뀌지 않으므로
-    build 수치·브라우저 검증이 없고, 대신 "샘플 입력으로 초안을 만들어 규칙 준수를 확인" 이 수용 기준이다.
+  - **`python3 -m http.server` + Chrome 은 휴리스틱 캐싱을 한다.** 산출물 CSS 를 고치는 변이 검증에서
+    **첫 변이(M1)만 '실패 0건'** 이 나와 하네스를 의심했는데, 단독 재실행에서는 바로 검출됐다.
+    원인은 직전 pristine 실행이 남긴 메모리 캐시. `Network.enable` + `Network.setCacheDisabled` 를
+    연결 직후에 보내면 끝난다 — **하네스 템플릿에 넣어 둘 것**(Codebase Patterns 에 추가).
+  - **변이 복원에 `git checkout -- <파일>` 을 쓰면 그 파일의 작업 중 변경이 통째로 날아간다.**
+    방금 만든 `<PrintButton />` 배치가 사라졌고 **다음 변이 결과까지 오염**됐다(상세 변이인데 목록 검사가 같이 실패).
+    `cp` 백업 → `cp` 복원 + `git diff --stat` 확인이 안전하다.
+  - **`::after { content: attr(href) }` 가 '진짜 렌더되는지' 는 복제본 폭 비교로 잰다.**
+    `getComputedStyle(el,'::after').content` 는 Chrome 이 attr() 를 이미 풀어서 URL 문자열로 주지만,
+    그것만으로는 보이지 않는(폭 0) 경우를 못 거른다. 같은 클래스 복제본 2개를 `display:inline-block; white-space:nowrap`
+    으로 심고 하나에만 `content: none !important` 를 걸어 폭을 비교하면 된다(357px vs 47px).
+  - **화면 캡처를 한 번은 볼 것.** 79건이 다 통과한 상태의 목록 PDF 를 열어보니 카드 하나가 한 페이지를
+    차지하고 있었다(1열 + 16/9 = 440px 썸네일). AC 위반은 아니지만 PDF 로서 나쁜 결과라 썸네일 높이 규칙을
+    추가했다 — **수치 단언은 '규칙이 적용됐는가' 만 보고 '결과물이 쓸 만한가' 는 못 본다.**
+  - **US-007~009(에디터 다중 draft)로 넘어간다.** 인쇄 쪽에서 남은 것: `.markdown table` 은 아직
+    `overflow-x: auto` 라 넓은 표가 용지에서 잘릴 수 있다(현재 콘텐츠에는 넓은 표가 없어 AC 밖으로 뒀다).
+    새 화면에 PDF 저장을 붙일 때는 `.page-header` + `<PrintButton />` 한 줄이면 되고, 그 화면 전용
+    인쇄 규칙을 만들지 말 것.
 ---
 
-## 2026-08-05 - US-007 (회고 글쓰기 스킬)
-- `.claude/skills/retro/SKILL.md` 신설 — 러프한 회고 메모를 **본문 마크다운 초안**으로 정돈하는 프로젝트 스킬.
-  이 저장소의 첫 스킬이라 `.claude/skills/` 디렉토리도 이번에 생겼다(기존엔 `settings.local.json` 뿐).
-- 구성: 출력 계약(본문만·frontmatter/H1 없음·`##` 부터·저장/발행 없음) → 편집 수위 표
-  (`daily` < `retro` < `troubleshoot`) → 규칙 5개(시간순 유지 / 1인칭 톤 보존 / 창작 금지 + TODO 주석 /
-  마무리 절 제안 / 순수 마크다운) → 작업 순서 7단계 → 출력 예시 → 출력 전 체크리스트.
-- **렌더러 동작을 실측해서 썼다.** `/tmp/md-html-check.mjs` 로 `renderMarkdown()` 을 직접 불러 확인:
-  raw HTML 은 이스케이프가 아니라 **통째로 버려지고**(`<div>보임?</div>` → `''`, `<br>` → `한 줄다음 줄`),
-  HTML 주석은 블록·인라인 모두 렌더 결과에서 사라진다. 그래서 `<!-- TODO: … -->` 는 안전하고
-  raw HTML 은 "글자까지 사라진다" 로 스킬에 적었다. CLAUDE.md 의 '이스케이프된다' 서술도 같이 정정했다.
-- 파일 변경: `.claude/skills/retro/SKILL.md`(신규), `CLAUDE.md`(렌더러 서술 정정 + '글쓰기 스킬' 절 신설),
-  `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
-- 검증: 샘플 러프 메모(`/tmp/us007-input.md` — 반말·구어체·감정 표현·빈 맥락·수치 포함)로 스킬 지시대로
-  초안(`/tmp/us007-draft.md`)을 만들고 `/tmp/us007-verify.mjs` 로 **49/49 통과**:
-  - A. SKILL.md 가 요구 규칙 15종을 문구로 명시(본문만/H1 없음/저장 없음/시간순/재배열 금지/톤 보존/
-    격식체 세탁 금지/감정 제거 금지/창작 금지/TODO/마무리 절/근거는 입력/순수 마크다운/`rehype-raw` 근거)
-  - B~C. 초안에 frontmatter·H1 없음 + `##` 시작, HTML 주석 외 raw HTML 0건, 주석은 전부 답할 수 있는 질문,
-    `renderMarkdown()` 결과에 `TODO`·`&lt;`·`<h1>` 없음
-  - D. 앵커 10개(6월→Notion→static export→이틀→localStorage→다크모드→인라인 스크립트→5개→배운→이미지 첨부)의
-    **본문** 순서가 입력과 동일, 소제목은 전부 입력에 있는 사용자 표현
-  - E. 격식체(습니다/입니다) 유입 0건, 어미(`했음`/`더라`/`정함`/`넘어감`)와 감정 표현
-    (`하 진짜`/`찜찜`/`뿌듯했다`/`별로인 듯`/`헤맸다`/`날림`) 보존
-  - F. 영문·숫자 토큰과 한글 어간이 전부 입력에 존재(창작 0건), 문장 수 증식 없음
-- 첫 실행은 47/49 였고 **실패 2건이 서로 다른 성격이었다**: 하나는 검사가 틀렸고(소제목을 사건으로 세어
-  `6월`/`Notion` 순서가 뒤집힌 것처럼 보임 → 본문 기준 순서 + 소제목 출처 검사로 분리), 하나는 초안이 틀렸다
-  (소제목에 입력에 없는 연결어 `라는` 을 넣음 → 입력 표현 `API 라우트를 못 쓴다는 걸 그때 알았다` 로 교체).
-  후자는 **스킬이 잡으라고 만든 규칙에 내가 걸린 것**이라 검사를 느슨하게 하지 않고 초안을 고쳤다.
-- 코드 변경이 없으므로 `npm run typecheck && npm run lint && npm run build` 는 기존 상태 유지 확인용으로 돌렸고
-  전부 통과. First Load JS 전부 동일(`/` 107kB, `/tags` 108kB, `/series` 109kB, `/write` 202kB).
+## 2026-08-05 - US-007
+- `lib/editor-draft.ts` 를 **단일 저장본 → 목록**으로 확장했다. 순수 규칙만 있는 모듈이라 UI 변경은 없고,
+  실제 배선(`/write` 2단 레이아웃·자동 저장·전환)은 US-008/009 담당이다.
+- 파일 변경:
+  - `lib/editor-draft.ts` — `PostDraft` 에 `id`/`updatedAt` 추가, 키 3종
+    (`DRAFT_STORAGE_KEY`(옛) / `DRAFTS_STORAGE_KEY` / `ACTIVE_DRAFT_STORAGE_KEY`),
+    `readDrafts`/`writeDrafts`/`upsertDraft`/`removeDraft`/`readActiveId`/`writeActiveId`/`createDraft`
+    + `createDraftId`/`isEmptyDraft`/`parseDrafts` 공개, storage 접근을 `readStorage`/`writeStorage`/`removeStorage` 로 통일
+  - `lib/post-file.ts` — `PostFileFields = Omit<PostDraft, 'slug' | 'id' | 'updatedAt'>` (frontmatter 누출을 타입으로 차단)
+  - `CLAUDE.md` — 에디터 절의 임시저장 항목을 목록 스키마로 다시 씀
+- 설계 결정(다음 반복이 그대로 이어받을 것):
+  - **`EMPTY_DRAFT.id` 는 빈 문자열**로 뒀다. 첫 렌더가 서버 HTML 과 같아야 해서 여기서 id 를 만들 수 없다.
+    새 글은 `createDraft()` 가 만들고, `upsertDraft` 는 **id 가 빈 draft 를 목록에 넣지 않는다**(가리킬 키가 없다).
+  - **빈 draft 는 upsert 에서 목록에서 빠진다**(추가 안 함이 아니라 제거). '비우기' 가 목록에
+    `제목 없음` 항목을 남기지 않게 하는 규칙이고, `parseDrafts` 도 읽을 때 같은 판정으로 걸러낸다.
+  - **마이그레이션은 `readDrafts()` 안에서, 목록이 비었을 때만** 돈다. 새 키가 이미 있으면 옛 키를 건드리지 않고,
+    빈 옛 저장본은 옮기지 않고 키만 지운다. 목록이 비었을 때만 도는 구조라 중복 이관이 원천적으로 불가능하다.
+  - **마이그레이션은 activeId 를 쓰지 않는다.** US-009 는 `readActiveId()` 가 null 이거나 목록에 없는 id 면
+    **목록 첫 항목(가장 최근)** 으로 폴백하고, 목록도 비면 `createDraft()` 로 시작할 것.
+  - `readDraft`/`writeDraft`/`clearDraft` 는 아직 `post-editor.tsx` 가 쓰고 있어 남겼다(옛 키 경로).
+    US-009 가 목록 API 로 갈아탄 뒤에는 마이그레이션이 쓰는 `readDraft` 만 남기면 된다.
+- 검증:
+  - `/tmp/draft-harness/check.mjs` **67건 전부 통과** — 스키마/ id 생성(UUID + crypto 없는 폴백 200개 무충돌) /
+    `isEmptyDraft` / 정렬·upsert·remove 순수성 / `parseDrafts` 정규화(깨진 JSON·배열 아님·항목 타입 불일치·id 없음·빈 항목) /
+    localStorage 왕복 / 마이그레이션 4종(정상 이관·중복 없음·새 키 있으면 무시·빈/깨진 옛 저장본) /
+    frontmatter 누출 / `window` 없음 / 저장 막힌 환경
+  - **변이 12종 중 11종 검출**(M1 정렬 뒤집기 4건 / M2 빈 draft 저장 3건 / M3 옛 키 미삭제 2건 / M4 재이관 2건 /
+    M5 updatedAt 미기록 4건 / M6 중복 허용 1건 / M7 필터 제거 2건 / M8 타입 가드 제거 1건 /
+    M9 crypto 폴백 제거·M10 예외 미흡수 = 크래시 / M12 frontmatter id 누출 1건).
+    **M11(타입 넓히기)만 런타임 하네스가 못 잡는데 이건 정상**이다 — 타입 변경은 런타임 산출물이 같다.
+    대신 `buildPostFile` 안에 `draft.id` 참조를 심어 typecheck 로 확인했다:
+    좁은 `Omit` 에서는 TS2339 2건, 넓히면 조용히 통과 = 가드가 살아 있다는 증거.
+  - `npm run typecheck && npm run lint && npm run build` 통과. First Load JS 는 전 페이지 그대로
+    (`/` 107kB · `/portfolio` 106kB · `/resume` 305B/103kB · `/write` 99.5kB/202kB)
+  - **CDP 13건 통과**(`/write` 스모크): 스키마 확장 후에도 제목·본문 입력 → 400ms 디바운스 저장 → 새로고침 복원 →
+    프리뷰 렌더가 그대로. 저장본 JSON 에 `id`/`updatedAt` 이 생겼고 기존 7개 필드 이름은 그대로.
+    새 키(`hyeonzip-drafts`/`hyeonzip-draft-active`)는 아직 안 쓴다(배선은 US-009).
 - **Learnings for future iterations:**
-  - **문서 스토리도 기계로 검증할 수 있다.** `.md` 는 typecheck/lint/build 가 안 보므로 그냥 두면 검증이 0 이다.
-    "SKILL.md 에 규칙 문구가 있는가" + "샘플 출력이 그 규칙을 지키는가" 두 층으로 나눠 단언하면 된다.
-    특히 **영문·숫자 토큰이 전부 입력에 있는지**는 '창작 없음' 을 놀랄 만큼 잘 잡는다(고유명사·수치가 거기 몰려 있다).
-  - **'순서 유지' 검사에 소제목을 넣으면 오탐이 난다.** 소제목은 자기 절 안의 표현을 앞으로 끌어온 라벨이다.
-    순서는 본문만, 소제목은 '입력에 있는 표현인가' 로 따로 볼 것.
-  - **CLAUDE.md 의 서술도 틀릴 수 있다.** raw HTML 이 '이스케이프된다' 고 적혀 있었지만 실제로는 **버려진다** —
-    `<div>` 안의 글자까지 사라지는 건 꽤 다른 동작이다. 렌더 동작에 기대는 문서를 쓸 땐 `/tmp` 하네스로
-    5초 만에 확인할 수 있다(`renderMarkdown()` 은 fs 비의존이라 그냥 임포트하면 된다).
-  - **US-008(`troubleshoot`)·US-009(`daily`) 로 넘기는 것**: 출력 계약 문단("출력 계약" 절)과 렌더러 제약 문단
-    ("순수 마크다운만 쓴다" 절)은 **그대로 복사해 쓸 것** — 스킬 파일은 서로를 참조하지 않고 자기완결이어야 한다
-    (다른 스킬을 읽어야 동작하면 단독 호출에서 깨진다). 편집 수위 표도 세 스킬에 같은 내용으로 둔다.
-    `/tmp/us007-verify.mjs` 는 A 절의 규칙 정규식만 갈아끼우면 그대로 재사용된다.
-  - `.claude/settings.local.json` 은 이미 gitignore 대상이 아니라 커밋되어 있다. `.claude/skills/` 도 커밋한다
-    (PRD 기술 고려사항: "저장소를 여는 모든 세션에서 사용 가능").
+  - **타입으로만 막는 규칙은 런타임 하네스가 절대 못 잡는다.** 변이 12종 중 하나가 '놓침' 으로 나와 하네스를
+    의심했는데, `Omit` 을 넓히는 변이는 런타임 산출물이 동일해서 당연한 결과였다. **타입 가드의 검증은
+    "그 타입을 위반하는 코드를 심었을 때 typecheck 가 실패하는가"** 다 — 변이 목록을 만들 때 검증 수단
+    (런타임/타입/빌드)을 규칙마다 짝지어 둘 것.
+  - **하네스가 실패하면 코드보다 단언을 먼저 의심할 것.** 첫 실행의 2건 모두 내 기대값이 틀렸다
+    (`upsert(list, c, 250)` 는 250 으로 찍히니 300 짜리 뒤에 오고, 빈 draft 경로는 필터라 입력 순서를 보존한다).
+    "정렬이 안 된다" 로 코드를 고쳤으면 멀쩡한 규칙을 망가뜨릴 뻔했다.
+  - **localStorage 를 쓰는 모듈은 `globalThis.window = { localStorage: 스텁 }` 만으로 node 에서 전부 검증된다.**
+    모듈이 `typeof window` 를 **호출 시점**에 보므로 import 후에 심어도 되고, 중간에 던지는 스텁으로 갈아끼우면
+    사생활 보호 모드(저장 차단)까지 재현된다. `delete globalThis.window` 로 서버 경로도 같은 하네스에서 본다.
+  - **`crypto.randomUUID()` 는 보안 컨텍스트(https·localhost)에서만 있다.** LAN IP 로 띄운 dev 서버에서는
+    `undefined` 라 폴백이 없으면 크래시한다. 검증은 `Object.defineProperty(globalThis, 'crypto', { value: undefined })`
+    로 지웠다가 되돌리면 된다(`globalThis.crypto` 는 getter 라 대입만으로는 안 지워진다).
+  - **저장 스키마를 넓힐 때 옛 키를 읽는 경로가 남아 있으면 그 자리에서 '없는 필드' 를 채워야 한다.**
+    `toDraft` 가 `id: ''`/`updatedAt: 0` 으로 정규화하므로 옛 저장본도 그대로 통과하고,
+    마이그레이션이 `legacy.id || createDraftId()` 로 id 만 붙인다 — 옛 저장본 파싱 코드를 따로 두지 않았다.
+  - **US-008/009 가 받아갈 것**: 목록 컴포넌트는 `readDrafts()` 가 준 순서를 그대로 그리면 되고
+    (정렬은 이 모듈에만 있다), 삭제는 `removeDraft(list, id)` → `writeDrafts(...)`,
+    저장은 `upsertDraft(list, draft)` → `writeDrafts(...)` 다. 활성 전환 시 **현재 draft 를 먼저 upsert** 한 뒤
+    `writeActiveId(다음 id)` 순서를 지킬 것(반대로 하면 마지막 입력이 날아간다).
 ---
 
-## 2026-08-05 - US-008 (트러블슈팅 글쓰기 스킬)
-- `.claude/skills/troubleshoot/SKILL.md` 신설 — 문제 해결 과정 메모를 **고정 7절 양식**의 본문 마크다운
-  초안으로 배치하는 스킬. `retro` 와 같은 출력 계약을 쓰되 시간순이 아니라 양식이 뼈대다.
-- 구성: 출력 계약(retro 에서 **그대로 복사** — 스킬은 자기완결이어야 한다) → 편집 수위 표(daily < retro <
-  troubleshoot) → 절 구조 7개 → "양식을 기계적으로 강제하지 않는다"(병합 규칙) → 규칙 5개(창작 금지 /
-  수치는 입력에 있는 것만 · 없으면 TODO / 1인칭 톤 보존 / 코드는 고쳐 쓰지 않고 코드블럭 / 순수 마크다운) →
-  작업 순서 7단계 → 출력 예시 → 출력 전 체크리스트.
-- 절 구조: 1) 기존에는 이랬다(As-Was) 2) 바꾸게 된 계기 3) 검토한 대안 4) 트레이드오프 5) 최종 선택과 이유
-  6) 무엇이 달라졌나(입력에 수치가 있으면 반드시 포함) 7) 얻은 인사이트.
-  **소제목 문구는 사용자 표현에 맞춰 바꿔도 되지만 순서와 역할은 고정**이다.
-- 병합 지침이 이 스킬의 핵심 차이다: 대안이 하나뿐이면 3·4절을 합치고(`## 검토한 대안과 트레이드오프`),
-  1·2절도 붙는 게 자연스러우면 합친다. 대신 **절을 통째로 지우는 건 막고**(6·7절이 빠지면 결정 기록이 된다)
-  TODO 로 물어보게 했다.
-- 파일 변경: `.claude/skills/troubleshoot/SKILL.md`(신규), `CLAUDE.md`('글쓰기 스킬' 절에 고정 양식 스킬의
-  병합 규칙 + 검증 시 소제목 취급 2줄 추가), `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
-- 검증: **샘플을 2개** 만들어 분기를 갈랐다(US-007 은 1개였다). `/tmp/us008-verify.mjs` **86/86 통과**:
-  - A(`/tmp/us008-input-a.md` — 대안 3개·수치 있음·코드 있음): 7절이 그대로 유지, 6절에 입력 수치
-    `12건 → 1건` 그대로, 코드가 언어 붙은 코드블럭 안에 **입력 그대로**(`const pending = new Map()` /
-    `queueMicrotask(() => flush())`), 입력에 없는 3번 대안의 단점은 지어내지 않고 TODO.
-  - B(`/tmp/us008-input-b.md` — 대안 1개·수치 없음): 소제목 6개로 **3·4절 병합**(한 소제목이 두 역할을 덮음),
-    6절에 **창작된 숫자 0** + 수치 TODO, 정성적 표현(`깜빡임은 없어졌다`)은 유지.
-  - 공통: SKILL.md 가 요구 규칙 22종을 문구로 명시(7절 각각·순서 고정·기계적 강제 금지·병합·창작 금지·
-    검토 안 한 대안 금지·수치 TODO·톤 보존·코드 원문 유지·순수 마크다운·rehype-raw 근거),
-    frontmatter/H1 없음 + `##` 시작, HTML 주석 외 raw HTML 0건, 모든 주석이 답할 수 있는 `TODO:` 질문,
-    `renderMarkdown()` 결과에 TODO·`&lt;`·`<h1>` 없음, 격식체 유입 0건 + 어미·판단 표현 보존
-    (`불렀음`/`생각함`/`싫었다`/`더라`/`기분이 좋다`/`깜빡였음`/`거슬렸다`/`뱉는다`),
-    영문·숫자 토큰과 한글 어간이 전부 입력에 존재(창작 0건).
-- 첫 실행은 85/86 이었고 **실패 1건은 초안이 아니라 검사가 틀렸다**: 입력은 마침표로, 출력은 마침표+빈 줄로
-  쪼개 문장 수를 비교하고 있었다. A 의 입력이 개조식 목록이라 입력만 과소 집계(20)돼 출력(24)이 부푼 것처럼
-  보였다 — 같은 분할 규칙으로 맞추니 22 vs 24(허용치 +2 안). 허용치를 늘려 통과시키지 않고 측정을 고쳤다.
-- 코드 변경이 없으므로 `npm run typecheck && npm run lint && npm run build` 는 기존 상태 유지 확인용으로
-  돌렸고 전부 통과. First Load JS 전부 동일(`/` 107kB, `/tags` 108kB, `/series` 109kB, `/write` 202kB).
+## 2026-08-05 - US-008
+- `components/draft-list.tsx` 신설 — 에디터 좌측 임시저장 목록(제목만 + × 즉시 삭제 + '새 글').
+  **표시와 콜백만** 맡는다: props 는 `drafts`/`activeId`/`onSelect`/`onDelete`/`onCreate` 뿐이고
+  받은 순서를 그대로 그린다(정렬은 `lib/editor-draft.ts` 가 이미 했다).
+  배치·좁은 화면 숨김은 US-009 의 `.editor-layout` 몫이다(`blog-sidebar.tsx` ↔ `.blog-layout` 과 같은 분담).
+- 파일 변경:
+  - `components/draft-list.tsx` (신규) — `UNTITLED_DRAFT_LABEL`('제목 없음') 공개
+  - `app/globals.css` — `/* ── Draft 목록 (/write) ── */` 블록 추가 (기존 규칙 수정 없음)
+  - `CLAUDE.md` — 에디터 절에 draft 목록 문단 추가
+- 설계 결정:
+  - **전환 클릭 핸들러를 제목 버튼이 아니라 항목(`<li>`)에 뒀다.** 제목 버튼은 키보드 초점을 받는 역할만 하고
+    그 클릭이 행으로 번져 같은 경로를 탄다 — 버튼을 중첩(invalid HTML)하지 않고도 행 전체가 클릭 대상이 된다.
+    덕분에 AC 의 `stopPropagation()` 이 **실제로 load-bearing** 하다(빼면 삭제가 전환을 불러
+    지운 draft 를 곧바로 다시 여는 꼴이 된다 — 변이 S1 이 그대로 재현했다).
+  - 빈 제목의 표시 이름은 `UNTITLED_DRAFT_LABEL` 하나로 **목록 표시와 `aria-label`('{제목} 삭제')을 함께** 덮는다.
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. 소비자가 없어 **First Load JS 전 페이지 그대로**
+    (`/write` 99.5kB/202kB)
+  - 소비자가 없는 컴포넌트라 **임시 라우트 `app/draft-list-check/`** 에 두 인스턴스(채워진 목록 / 빈 목록)를
+    붙여 빌드 → CDP 검증 → 라우트 삭제 후 재빌드. `out/` 에 잔여 없음 확인
+  - **CDP 57건 전부 통과**: 항목 3개·props 순서 유지·제목만 표시(설명/본문/타임스탬프 부재)·
+    `×` aria-label 3종·'새 글' 이 목록 위·모든 버튼 `type=button`·활성 정확히 1개 + `aria-current`·
+    토큰 색(dark `rgba(74,144,247,.16)` / light `rgba(49,130,246,.1)`)·220px 폭에서 ellipsis 가 **실제로 클리핑**
+    + 넘치는 항목 0 + 긴 제목이 × 를 밀어내지 않음·빈 목록 안내 문구 + `ul` 부재·제목 클릭 전환·행 클릭 전환·
+    `×` 즉시 삭제(`confirm` 0회)·`×` 가 전환으로 안 번짐·활성 항목 삭제도 전환 없음·'새 글' → 활성 없음·
+    전부 지우면 안내 문구 등장·light hover(`Input.dispatchMouseEvent`)·정적 HTML 3종.
+    스크린샷 `/tmp/us008/draft-list-{dark,light}.png`
+  - **변이 13종 중 12종 검출**: CSS 6종(ellipsis 제거 1건 / nowrap 제거 3건 / 활성 배경 제거 2건 /
+    활성색 하드코딩 3건 / hover 배경 제거 1건 / hover 색 제거 1건),
+    소스 7종(stopPropagation 제거 2건 / 빈 제목 폴백 제거 5건 / confirm 추가 2건 /
+    컴포넌트에서 재정렬 17건 / 빈 안내 제거 3건 / aria-label 제목 누락 2건 / data-active 제거 9건)
 - **Learnings for future iterations:**
-  - **고정 양식 스킬은 '창작 금지' 검사의 기준이 달라진다.** `retro` 는 소제목이 입력 표현이어야 했지만
-    `troubleshoot` 의 소제목은 양식이 준 라벨이라 입력에 없는 게 정상이다. 창작 검사에서 소제목을 빼고,
-    대신 **소제목 → 절 역할 매핑의 순서**를 단언한다. 이 방식은 병합(한 소제목이 역할 2개를 덮음)까지
-    같은 단언으로 검증돼서 "병합 허용" 지침을 따로 확인할 필요가 없다.
-  - **샘플은 분기 수만큼 만든다.** 병합·TODO 같은 조건부 지침은 샘플 1개로는 한쪽 경로만 보게 된다.
-    A(대안 3개)/B(대안 1개) 두 개로 나누니 "3·4절 분리" 와 "3·4절 병합" 을 같은 하네스로 동시에 단언할 수 있었다.
-  - **입력·출력을 비교하는 단언은 양쪽 분할 규칙을 맞출 것**(위 Codebase Patterns 에도 넣었다).
-    비대칭이면 개조식 메모에서 항상 실패한다 — "출력이 부풀었나?" 로 오판하기 딱 좋다.
-  - **US-009(`daily`) 로 넘기는 것**: 출력 계약 문단과 렌더러 제약 문단은 `retro`/`troubleshoot` 에서
-    **그대로 복사**한다(자기완결). 편집 수위 표도 같은 내용으로 둔다. `daily` 는 3종 중 **가장 보수적**이라
-    이 스킬의 '절 구조'·'마무리 절 제안' 에 해당하는 절이 아예 없어야 하고, 하는 일이 두 가지(`##` 소제목
-    구분 + 문단·맞춤법 정돈)뿐임을 명시해야 한다. `/tmp/us008-verify.mjs` 의 A 절 규칙 정규식과
-    창작 검사(F)는 그대로 재사용 가능 — `daily` 는 소제목도 사용자 표현이어야 하므로 US-007 의
-    '소제목이 입력에 있는 표현인가' 단언을 되살릴 것.
+  - **`send()` 가 CDP 메시지 전체를 돌려주므로 값은 `msg.result.result.value` 다.** 한 단계 얕게
+    (`const { result } = await send(...)` → `result.value`) 읽으면 **모든 evaluate 가 조용히 `undefined`** 가 되고
+    `eq()` 는 전부 실패로 쌓이는데, 첫 실패가 아니라 **undefined 를 역참조하는 지점에서 처음 터진다**.
+    "구현이 틀렸나" 로 오판하기 딱 좋다 — 하네스는 `exceptionDetails` 를 함께 보고하게 짤 것.
+  - **미검출 변이가 항상 하네스 탓은 아니다 — 죽은 코드의 신호일 수 있다.** `min-width: 0` 을 지워도
+    57건이 그대로 통과했는데, 원인은 **`overflow: hidden` 이 flex 자동 최소 크기(`min-width: auto`)를
+    0 으로 만들기 때문**이었다. 선언도 주석("없으면 ellipsis 가 안 먹는다")도 틀려서 지우고 진짜 이유를 적었다.
+    `min-width: 0` 이 진짜 필요한 건 `.blog-layout__main` 처럼 `overflow` 가 없는 flex 항목이다.
+  - **'행 클릭 + 안쪽 액션 버튼' 은 핸들러를 행에 두고 안쪽은 초점 전용 버튼으로 둔다.** 버튼 중첩 없이
+    행 전체가 클릭 대상이 되고 키보드도 살아난다. 이때 액션 버튼의 `stopPropagation()` 이 진짜로 필요해져
+    **AC 가 요구한 방어가 죽은 코드가 되지 않는다**(형제 버튼으로 짜면 stopPropagation 이 no-op 이 된다).
+  - **좌표 기반 검증(hover·클릭)은 대상 폭을 실제 사용 폭으로 좁혀 놓고 재라.** 768px 본문 폭에서는
+    긴 제목이 잘리지 않아 "ellipsis 가 안 먹는다" 로 보였다 — US-009 가 쓸 220px(`--blog-sidebar-width`)로
+    줄이고 나서야 클리핑이 관측됐다. `scrollWidth > clientWidth` 는 **컨테이너 폭에 종속**이다.
+  - **`elementFromPoint` 로 '행 여백' 을 클릭하려 하기 전에 여백이 있는지 볼 것.** `.draft-list__item` 은
+    두 버튼이 행을 꽉 채워 여백이 없어서, 오른쪽 끝 좌표가 × 에 맞아 항목이 지워졌다(그 뒤 검사들이 연쇄로 깨진다).
+  - **CDP `returnByValue` 는 결과에 `NaN` 이 섞이면 값 전체를 `undefined` 로 준다.**
+    `parseFloat(getComputedStyle(el).lineHeight)` 는 `lineHeight: normal` 에서 NaN 이다 — 줄 수를 세려면
+    높이 비교 같은 다른 지표를 쓸 것.
+  - **US-009 가 받아갈 것**: `<DraftList>` 는 `onSelect(id)` 만 올리므로 **현재 draft 를 먼저 `upsertDraft` 한 뒤
+    `writeActiveId(다음 id)`** 하는 순서는 호출부가 지켜야 한다. 활성 항목을 지웠을 때 다음 항목으로 옮기는 것도
+    호출부 몫이다(컴포넌트는 삭제 사실만 알린다). `.editor-layout` 은 `.blog-layout` 의 음수 margin 패턴을
+    그대로 쓰고 사이드바 폭도 220px 로 맞추면 이 컴포넌트의 검증 폭과 일치한다.
 ---
 
-## 2026-08-05 - US-009 (일상 글쓰기 스킬)
-- `.claude/skills/daily/SKILL.md` 신설 — 일상 메모를 **내용은 하나도 보태지 않고** 목차·문단만 정돈해
-  본문 마크다운 초안으로 만드는 스킬. 3종 중 가장 보수적인 수위다. 이걸로 PRD 9개 스토리가 전부 끝났다.
-- 구성: 출력 계약(`retro`/`troubleshoot` 에서 **그대로 복사** — 스킬은 자기완결) → 편집 수위 표 →
-  **'하는 일은 두 가지뿐'**(`##` 소제목 목차 구분 / 문단·맞춤법·문장 연결 다듬기) + **'하지 않는 것'** →
-  규칙 5개 → 작업 순서 8단계 → 출력 예시 → 출력 전 체크리스트 9개.
-- 이 스킬의 핵심 설계는 **'안 하는 일' 을 명시한 것**이다. 수위 표에 "가장 보수적" 이라고만 적으면
-  `retro` 의 마무리 절 제안, `troubleshoot` 의 양식 배치 습관이 그대로 새어 들어온다. 그래서
-  "`retro` 의 마무리 절 제안과 `troubleshoot` 의 양식 배치는 **이 스킬에 없다**" 를 본문에 못 박고,
-  '하지 않는 것' 목록(문장 추가·감상 보태기·결론 창작·마무리 절 제안·순서 재배열·양식 배치)을 따로 뒀다.
-- 규칙 4(`다듬기는 어디까지인가`)에 **되는 것/안 되는 것을 나눠 적었다** — 맞춤법·띄어쓰기·문장 쪼개기·
-  조사 복구는 되고, 어휘 고급화("밥 먹었다" → "식사를 했다")·비유 추가·요약·문어체 전환은 안 된다.
-  "보수적으로" 만 적으면 어디까지가 다듬기인지 매번 달라진다.
-- TODO 규칙도 다르다: `retro`/`troubleshoot` 은 빈 절을 TODO 로 물리지만 `daily` 는 **남발을 금지**했다.
-  일기는 원래 설명이 부족한 글이라, 독자가 못 따라갈 정도로 빈 곳에만 묻는다.
-- 파일 변경: `.claude/skills/daily/SKILL.md`(신규), `CLAUDE.md`('글쓰기 스킬' 절에 수위 낮은 스킬의
-  '안 하는 일' 명시 + 글자 수 측정 + 변이 검증 3항목 추가), `scripts/ralph/prd.json`, `scripts/ralph/progress.txt`
-- 검증: `/tmp/us009-input.md`(마침표 없는 구어체 하루 메모 — 띄어쓰기 흐트러짐, 감정 표현,
-  맥락이 빈 지점('그 얘기 들었다'), 마무리 없이 '11시쯤 누웠다' 로 끝남)로 초안을 만들고
-  `/tmp/us009-verify.mjs` **70/70 통과**:
-  - A. SKILL.md 가 요구 규칙 28종을 문구로 명시(출력 계약 4 / 수위·안 하는 일 8 / 창작 금지 5 /
-    소제목·톤·다듬기 6 / TODO·렌더러 5)
-  - B~C. frontmatter·H1 없음 + `##` 시작 + 소제목 6개, HTML 주석 외 raw HTML 0건, 주석이 답할 수 있는
-    질문 1건(절 수 이하), `renderMarkdown()` 결과에 TODO·`&lt;`·`<h1>` 없음
-  - D. 앵커 13개(늦잠→알람→카페→원두→메일→회의→김치찌개→산책→코드→테스트→라면→넷플릭스→11시)의 본문 순서가
-    입력과 동일, 소제목이 전부 **그 절 안의** 사용자 표현(US-007 의 전역 검사보다 강화)
-  - E. 격식체 유입 0건, 어미(`일어남`/`시킴`/`않음`/`모르겠음`/`더라`/`고쳤음`/`반 함`)와
-    감정 표현(`하.`/`진짜 왜 하는지`/`좀 놀랐음`/`어쩔 수 없지`/`어이없다`) 보존
-  - F. 영문·숫자·한글 어간이 전부 입력에 존재, **본문 글자 수 304 = 304**(공백·문장부호 제외),
-    입력에 없는 결론·감상 문구 0건, 마지막 문장이 입력의 마지막 줄 그대로, 마무리 절 신설 없음
-- 첫 실행은 66/70 이었고 **실패 4건이 전부 검사 쪽 문제였다**: (a) `**가장 보수적인** 수위` 의 강조 마크업
-  때문에 정규식 불일치, (b) 문장 수 비교가 마침표 없는 입력에서 5 vs 20(US-008 의 비대칭 학습을 한 단계
-  더 간 경우 — 같은 분할 규칙을 써도 입력에 구분자가 없으면 성립하지 않는다), (c) 마지막 문장을 입력의
-  '블록' 과 비교(입력은 줄바꿈이 문장 경계다), (d) '메일 정리하고' 의 `정리` 를 마무리 절로 오탐.
-  초안은 한 글자도 고치지 않고 측정을 고쳤다.
-- **통과가 검사의 허술함 때문이 아님을 변이 5종으로 확인**했다(이번에 새로 도입한 절차):
-  마무리 절 창작 → 8건 실패 / 감상 문장 1개 추가 → 4건(글자 수 비율 1.043) / 격식체 세탁 → 3건 /
-  `<br>` 삽입 → 2건 / 절 순서 뒤집기 → 1건. 원복 후 다시 70/70.
-- 스킬 등록도 확인됐다 — 파일을 쓴 직후 세션의 사용 가능 스킬 목록에 `daily` 가 나타났다.
-- 코드 변경이 없으므로 `npm run typecheck && npm run lint && npm run build` 는 기존 상태 유지 확인용으로
-  돌렸고 전부 통과. First Load JS 전부 동일(`/` 107kB, `/tags` 108kB, `/series` 109kB, `/write` 202kB).
+## 2026-08-05 - US-009
+- `/write` 를 **좌: draft 목록 / 우: 에디터** 2단으로 배선했다. 저장·정렬·삭제 규칙은 `lib/editor-draft.ts`(US-007) 그대로,
+  목록 표시는 `components/draft-list.tsx`(US-008) 그대로 — 이번 스토리는 **순서와 배치**만 맡았다.
+- 파일 변경:
+  - `components/post-editor.tsx` — 목록 state + 복원/저장/전환/삭제/발행/비우기 흐름, `.editor-layout` 래퍼
+  - `components/publish-panel.tsx` — `onPublished` prop 추가(커밋 성공 뒤 1회 호출)
+  - `lib/editor-draft.ts` — 소비자가 사라진 `readDraft`/`writeDraft`/`clearDraft` 삭제
+    (옛 키는 이제 `migrateSingleDraft()` 안에서만 다룬다)
+  - `app/globals.css` — `.editor-layout` 블록 신설, `.editor` 는 flex 항목으로, 인쇄 블록의 음수 margin 해제 대상 교체
+  - `CLAUDE.md` — 에디터 절에 2단 레이아웃·저장/전환 순서·`min-width: 0` 정정
+- 설계 결정:
+  - **폭 계산식을 목록 도입 전 `.editor` 와 같게 두고** 컨테이너만 `.editor-layout` 으로 올렸다
+    (`min(--wide-width, 100vw - 2*--space-6)`). 바깥 폭이 그대로라 페이지가 흔들리지 않고 에디터 칸만 좁아진다.
+    `.blog-layout` 과 달리 **≤900px 에서 폭 해제를 하지 않는다** — 에디터는 좁은 화면에서도 본문보다 넓게 쓴다.
+  - **'아직 고치지 않은 draft 는 저장하지 않는다' 를 필드 비교가 아니라 객체 참조(`savedRef`)로 판정**했다.
+    편집이 전부 스프레드로 새 객체를 만들기 때문에 참조 동일 = 손댄 적 없음이 정확히 성립하고,
+    `PostDraft` 에 필드가 늘어도 손볼 곳이 없다(필드 비교 함수를 두면 그게 곧 유지보수 부채다).
+    이게 없으면 목록을 클릭하기만 해도 `updatedAt` 이 튀어 방금 연 항목이 맨 위로 점프한다.
+  - 디바운스 저장의 목록 갱신은 **함수형**(`setDrafts((previous) => …)`)이다 — 400ms 대기 중에 다른 항목이
+    지워질 수 있다. 반대로 이벤트 핸들러(전환·삭제)는 현재 렌더의 `drafts` 를 그대로 쓴다.
+  - `PublishPanel` 은 **성공 사실만** 알리고(`onPublished`) 목록을 어떻게 정리할지는 에디터가 정한다.
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과. `/write` 99.5kB→101kB / First Load 202→203kB,
+    다른 페이지 수치 변화 없음
+  - **CDP 141건 전부 통과**(기본 69 / 심화 58 / 표현·인쇄 14): 2단 배치·폭 공식·`/` 에는 목록 없음·정적 HTML·
+    디바운스 저장 + `updatedAt` 갱신·새로고침 복원·복원만으로는 저장 안 됨·'새 글'·정렬(최근순)·
+    전환 시 내용 안 섞임·**디바운스 전에 전환해도 유실 없음**·활성 삭제 → 다음 항목·비활성 삭제·전부 삭제 → 빈 draft·
+    900/901 경계·옛 단일 키 마이그레이션(+재이관 없음)·'이 글 비우기'(확인/취소)·발행 성공 후 목록 정리·
+    발행 실패 시 유지·활성 id 폴백·깨진 저장본·업로드 중 타이핑 유지·테마 토큰·인쇄 margin 해제.
+    스크린샷 `/tmp/us009/write-{wide,narrow}.png`
+  - **변이 10종 중 9종 검출**(저장가드 제거 1 / 전환 전 미저장 2 / 삭제 후 미전환 4 / 비우기가 전체 삭제 2 /
+    발행 후 미정리 5 / 활성 id 무시 5 / 목록 min-width 제거 1 / 좁은 화면 숨김 제거 7 / 인쇄 대상 옛 클래스 2)
 - **Learnings for future iterations:**
-  - **'가장 보수적' 같은 상대적 수위는 금지 목록으로 번역해야 지켜진다.** 비교표는 읽는 사람에게 위치만
-    알려줄 뿐 행동을 정하지 않는다. 약한 쪽 산출물에는 강한 쪽이 하는 일을 **하지 않는다고 이름을 붙여** 적을 것.
-  - **문서 검증에서 '내용이 늘지 않았나' 는 글자 수가 가장 정확하다.** 문장 수는 문장부호 스타일에 휘둘리고,
-    토큰 검사(영문·숫자·한글 어간)는 '입력에 있는 단어로 새 문장을 조립한 경우' 를 못 잡는다.
-    실제로 변이 2(감상 문장 추가)는 어간 검사와 글자 수 검사 **둘 다** 걸렸지만, 입력 단어만 재조합했다면
-    글자 수만 걸렸을 것이다. 두 검사는 겹치는 게 아니라 보완 관계다.
-  - **하네스는 만든 뒤 반드시 깨뜨려 볼 것.** 5분이면 되고, "70/70 통과" 라는 숫자의 의미가 완전히 달라진다.
-    이번 US 는 이걸 안 했으면 (d) 같은 오탐이 반대 방향(놓침)으로 났어도 몰랐을 것이다.
-  - **PRD 완료.** 9개 스토리 전부 `passes: true`. 다음 PRD 는 이 브랜치(`ralph/blog-enhancements`) HEAD 에서
-    딴다(`main` 은 여전히 없다).
+  - **`flex: 0 0 <폭>` 은 자동 최소 크기에 진다.** `.draft-list` 는 `overflow` 가 visible 이라
+    안쪽의 `white-space: nowrap` 제목이 min-content 를 밀어올려 220px 지정이 **358px 로 벌어졌다**.
+    US-008 이 "안쪽 버튼은 `overflow: hidden` 이라 `min-width: 0` 이 필요 없다" 를 확인한 것과 **짝이 되는 반대 사례**다 —
+    자르는 요소와 폭을 고정하는 요소가 다르면 둘 다 봐야 한다.
+  - **고정 폭 검증은 콘텐츠를 최악으로 채워놓고 재라.** 짧은 제목만 넣은 첫 측정은 220px 로 통과했고,
+    긴 제목을 넣은 표현 검증에서야 드러났다. `getBoundingClientRect().width === 지정폭` 은
+    **콘텐츠가 짧으면 항상 참**이라 단언으로서 가치가 없다.
+  - **미검출 변이의 세 번째 종류: '관측 불가능한 방어 코드'.** US-007 은 타입 전용 규칙(런타임 산출물 동일),
+    US-008 은 죽은 선언이었는데, 이번 M7(목록 mirror effect 의 `restored` 가드)은 **effect 선언 순서 덕분에
+    실패가 물리적으로 일어날 수 없는** 경우다(복원 effect 가 먼저라 읽기가 항상 쓰기보다 앞선다).
+    지우면 코드가 '선언 순서' 라는 암묵 불변식에 의존하게 되므로 **남기고 주석에 이유를 적었다** —
+    미검출이라고 무조건 지우면 안 된다. 셋을 가르는 질문은 "이 선언이 없을 때 깨지는 시나리오를 쓸 수 있는가" 다.
+  - **파이프 끝의 `tail` 이 하네스 출력을 통째로 삼킨다.** `node check.mjs | tail -30` 은 파이프가 닫힐 때까지
+    아무것도 안 보여주는데, CDP WebSocket 을 안 닫으면 프로세스가 끝나지 않아 **"멈춘 것처럼" 보인다**.
+    하네스는 `report()` 뒤에 `ws.close()` 를 반드시 넣을 것(첫 실행 2분을 이걸로 날렸다).
+  - **`100vw` 는 스크롤바를 포함하고 `documentElement.clientWidth` 는 뺀다.** `min(…, 100vw - X)` 로 계산한
+    폭을 단언할 때 `clientWidth` 를 쓰면 스크롤바 폭(15px)만큼 어긋난다 — `window.innerWidth` 를 쓸 것.
+  - **네트워크가 필요한 성공 경로는 `window.fetch` 를 evaluate 로 갈아끼워 검증한다.** 마운트 시점 요청이
+    아니라 **클릭 시점** 요청이면 `Page.addScriptToEvaluateOnNewDocument` 까지 갈 필요가 없다.
+    404(=새 파일) → 201(PUT) 두 응답만 흉내 내면 발행 성공 경로가 그대로 돌고, `new Promise` 로 응답을 붙잡아
+    두면 '업로드 중 타이핑' 같은 **중간 상태**도 재현된다.
+  - **`window.confirm` 은 evaluate 로 덮어써서 호출 횟수·문구까지 단언한다.** headless 는 대화상자를 자동
+    dismiss(=false) 하므로 덮지 않으면 '취소' 경로만 테스트한 꼴이 된다.
+  - **US-010/011 이 받아갈 것**: 에디터의 라벨·placeholder 영문화(US-010)는 `post-editor.tsx` 의
+    `aria-label`/`placeholder` 와 `tag-input.tsx` 다. **`.editor__status`·'이 글 비우기' 문구는 이번에 손댔으니
+    영문화 대상인지 먼저 판단할 것**(AC 는 시리즈·태그 라벨만 지목한다).
+    글쓰기 버튼 숨김(US-011)은 `≤560px` 에서 이미 CSS 로 숨기고 있으므로(US-003) **`NODE_ENV` 분기와 겹치지 않게**
+    할 것 — 렌더 자체를 막으면 CSS 규칙은 그대로 둬도 무해하다.
+---
+
+## 2026-08-05 - US-010 (태그·시리즈 영문 표기 통일)
+- 분류 이름을 Posts / Tags / Series 로 통일. **규칙을 먼저 정하고 그대로 적용했다** —
+  *이름으로 단독으로 쓰이는 자리만 영문*(탭·섹션 제목·H1·`metadata.title`·필드 라벨),
+  안내 문장·빈 상태·개수 표기는 **한국어 본문이라 그대로**, 문장 안에 이름이 들어가면 **그 단어만 교체**
+  (`Series (없으면 비워두세요)` / `전체 Tags` / `Tags 자동완성`).
+- 파일 변경:
+  - `components/blog-views-nav.tsx` — 탭 라벨 글/태그/시리즈 → Posts/Tags/Series (AC1)
+  - `components/blog-sidebar.tsx` — 섹션 h2 → Tags / Series (AC2)
+  - `app/tags/page.tsx` · `app/series/page.tsx` — H1 + `metadata.title` → Tags / Series (AC3)
+  - `components/post-editor.tsx` — 시리즈 입력 placeholder/aria-label → Series,
+    순번 입력 placeholder `Order` + aria-label `Series order` (AC4)
+  - `components/tag-input.tsx` — 입력 `aria-label` → Tags, 자동완성 listbox → `Tags 자동완성` (AC4)
+  - AC6(접근성 텍스트를 화면 표기와 맞춤)으로 같은 요소의 `aria-label` 도 함께:
+    `components/tag-cloud.tsx`(전체 Tags) · `components/series-list.tsx`(전체 Series) ·
+    `components/tag-chips.tsx`(기본 `Tags`) + `components/post-card.tsx`(`{제목} Tags`) ·
+    `components/series-box.tsx`(보이는 라벨 `Series` + `Series: {시리즈명}`)
+  - `app/portfolio/page.tsx` — `'포트폴리오 | hyeonZIP'` → `'Portfolio'`
+  - `CLAUDE.md` — 헤더 절 뒤에 `### 라벨 표기 규칙` 추가
+- **US-002 가 US-010 에 넘긴 숙제(`metadata.title` 접미사 관례)를 여기서 정리했다.**
+  `app/layout.tsx` 에 `title.template` 이 없어 `| hyeonZIP` 이 자동으로 안 붙는다 —
+  Resume/Tags/Series 가 전부 맨 이름인데 `/portfolio/` 만 접미사를 갖고 있어 브라우저 탭 표기가 갈라져 있었다.
+  탭 이름 그대로(`Portfolio`)로 맞췄다. AC 열거분은 아니지만 PRD 설명의 "Blog/Portfolio/Resume/… 영문 통일" 안이다.
+- **바꾸지 않은 것**(규칙에 따라 의도적으로):
+  `주요 메뉴`·`블로그 보기`·`보기 전환` 처럼 분류 이름이 안 든 접근성 문구(US-003 의 '기존 접근성 속성 유지' 와 같은 선),
+  `.tag-input__hint`('기존 태그'), 빈 상태 문구, `태그 5개`/`글 3개` 개수 표기, `{태그} 태그 제거` 같은 동작 설명,
+  `/write/` 의 `metadata.title`('글쓰기' — PRD 영문 목록 밖이고 노출은 US-011 담당).
+- 검증:
+  - `npm run typecheck && npm run lint && npm run build` 통과.
+    First Load JS **전 페이지 동일**(/ 107kB · /tags 108kB · /series 109kB · /write 203kB · /portfolio 106kB)
+  - **AC5(URL·쿼리·키 불변)는 `git diff --name-only -- lib/` = 0 파일**로 확인.
+    `out/` 에서도 `/tags/?tag=` 6종 · `/series/?series=` 2종이 `/`·`/tags/`·`/series/` 세 뷰 모두 그대로.
+  - **headless Chrome + CDP 65건 전부 통과**: 3개 뷰 × (탭 라벨·활성·`aria-current` 1개·href 불변·
+    사이드바 제목·탭/사이드바 한글 잔존 0) / H1·`document.title` 4종 / 태그 칩·시리즈 카드 클릭 →
+    쿼리 형식·경로 불변·선택 강조·필터 결과 / 사이드바 href 전수 검사 / 에디터 라벨 5종 +
+    시리즈 `datalist` 연결·태그 자동완성 동작 유지 / 글 상세 `series-box`·`tag-chips` /
+    헤더 3탭 회귀 / 360·560·900·1200px × 3뷰 가로 넘침 0
+  - **변이 7종 전부 검출**: M1 탭 라벨 되돌림(10건) / M2 사이드바(6건) / M3 H1+title(2건) /
+    M4 에디터 라벨(6건) / M5 태그 입력 라벨(2건) / **M6 `TAG_QUERY_PARAM` 을 `'t'` 로(2건)** /
+    M7 series-box(2건). 라벨 변경은 RSC payload 에 들어가므로 **7종 모두 소스 수정 + 재빌드**로 돌렸다.
+- **Learnings for future iterations:**
+  - **변이 목록에 'AC 가 금지한 짓을 하는' 변이를 반드시 하나 넣을 것.** 되돌리기 변이 6종은
+    "만든 걸 만들었다" 만 증명한다. M6(쿼리 파라미터 변경)만이 **"기존 링크를 깨지 않는다"는 AC** 를
+    하네스가 실제로 지키는지 증명했다. 금지 조항(키·스키마·경로 불변)이 있는 스토리는 그걸 어기는 변이가 필수다.
+  - **하네스가 출력 없이 끝나면 검출이 아니라 `evaluate` 예외다.** M4 는 `aria-label="Series"` 를 없애
+    `querySelector(...)` 가 `null` → 다음 줄 `el.getAttribute` 에서 터졌고, **몇 건 실패인지도 못 봤다**.
+    셀렉터 결과를 쓰는 단언은 `if (!el) return false` 로 감싸야 변이의 '피해 범위' 가 남는다.
+    (`ws.close()` 를 넣어뒀는데도 무출력이면 예외를 의심할 것 — 두 원인이 같은 증상이다.)
+  - **`grep -o '패턴[가-힣]*'` 은 `*` 가 빈 매칭이라 '잔존 0건' 검사가 항상 실패로 나온다.**
+    `[가-힣][가-힣]*` 로 쓸 것. 실제로 "한글 라벨 3건 잔존" 을 보고 잠깐 오판했다(전부 영문이었다).
+    **0 이어야 하는 grep 은 일부러 실패시켜 보고 나서 믿을 것.** `grep -c` 가 줄 수를 세는 함정과 짝이다.
+  - **표기 통일 스토리는 코드보다 '규칙' 을 먼저 못 박는 게 핵심이다.** AC 가 4곳을 열거해도
+    실제로 손댈 후보는 `태그`/`시리즈` 가 든 20곳이 넘는다. "어디까지?" 를 매번 감으로 정하면
+    반쪽 번역(화면은 `Tags`, 리더는 `태그`)이 남는다. **분류 이름 단독 = 영문 / 문장 = 한국어 +
+    문장 속 이름만 교체**라는 한 줄을 정하고 나면 나머지는 기계적이고, 그 규칙을 CLAUDE.md 에 적으면
+    다음에 라벨을 추가하는 사람이 다시 고민하지 않는다.
+  - **`aria-label` 은 눈에 보이는 라벨을 따라가야 한다.** 화면이 `Tags` 인데 스크린리더가 `태그` 면
+    같은 것을 두 이름으로 부르는 셈이다. 다만 **분류 이름이 안 든 접근성 문구**(`주요 메뉴`·`블로그 보기`)까지
+    번역하면 범위가 무한정 넓어진다 — 경계는 '그 문구가 이번에 영문이 된 이름을 담고 있는가' 다.
+  - **`metadata.title` 에 접미사를 페이지마다 직접 붙이지 말 것.** `app/layout.tsx` 에 `title.template` 이
+    없어서 자동 보정이 없다 — 한 페이지만 `| hyeonZIP` 을 달면 그 페이지만 다르게 보인다.
+    접미사를 정말 원하면 `title.template` 을 layout 에 넣어 한 곳에서 결정할 것.
+  - US-011(글쓰기 버튼 로컬 전용)만 남았다. `components/site-header.tsx` 의 `.site-header__write` 는
+    이미 `≤560px` 에서 CSS 로 숨겨져 있다(US-003) — **US-011 은 그것과 별개로 `NODE_ENV` 빌드 타임
+    분기라야 하고**(AC: `out/index.html` 에 `/write/` 문자열이 없을 것), CSS 숨김은 HTML 에 남으므로 답이 아니다.
+---
+
+## 2026-08-05 - US-011 (글쓰기 버튼 로컬 전용 노출)
+- `components/site-header.tsx` 에 모듈 스코프 상수
+  `SHOW_WRITE_LINK = process.env.NODE_ENV === 'development'` 를 추가하고 소유자용 '글쓰기' `<Link>` 를 감쌌다.
+  번들러가 `process.env.NODE_ENV` 를 빌드 타임에 리터럴로 치환 → 프로덕션 빌드에서 상수가 `false` 로 접히고
+  분기가 통째로 제거된다. `out/**/*.html` 의 `href="/write/"` 0건, `out/_next/static` 청크에도 0건,
+  `.site-header__write` 클래스 자체가 HTML/JS 에서 사라진다(CSS 규칙만 남지만 dev 서버가 같은 globals.css 를 써서 정상).
+  `out/write/index.html` 은 그대로 남아 URL 직접 접근 가능.
+- 파일: `components/site-header.tsx`, `CLAUDE.md`(헤더 절에 dev 전용 노출 규칙 추가)
+- 검증: typecheck/lint/build 통과, First Load JS 전 페이지 동일(/ 107kB · /write 203kB).
+  CDP 76건 통과 — dev 서버(3111)와 out/ 정적 서버(8931)를 **동시에 띄워 같은 하네스로 양쪽을 비교**했다:
+  A) dev 버튼 노출·라벨·href·클릭 이동·활성 표시 12건 / B) dev 360·560·561·900px 숨김 경계 + 한 줄 유지 16건
+  / C) 정적 6경로 × 버튼 부재·`a[href^="/write"]` 0건·body HTML 문자열 0건 36건 / D) 정적 `/write/` HTTP 200 + 렌더 4건
+  / E) hydration 3초 후 + 클라이언트 내비게이션 후에도 버튼 없음 5건 / F) light 3건.
+  변이 6종 전부 검출(조건 제거 / 조건 반전 / **useState+useEffect 런타임 분기** / 'production' 비교 /
+  ≤560px CSS 제거 / `window.location.hostname` 분기).
+
+- **Learnings for future iterations:**
+  - **"배포본에서 감춘다" 는 빌드 타임 상수로만 가능하다.** `useState`+`useEffect` 로 만들면 정적 HTML 에는 없다가
+    hydration 후 되살아나 배포된 사이트에 그대로 입구가 생긴다. `typeof window`/`location.hostname` 분기도 마찬가지로
+    안 된다 — 정적 산출물을 localhost 로 서빙하면 그대로 노출된다. 변이 M3/M6 이 둘 다 이걸 재현했다.
+  - **`process.env.NODE_ENV` 는 클라이언트 컴포넌트에서도 안전하다.** 번들러가 리터럴로 치환하므로 서버 프리렌더와
+    클라이언트가 같은 값을 보고, hydration mismatch 가 나지 않는다. 모듈 스코프 상수로 뽑아두면 의도가 드러난다.
+  - **검증은 `npm run dev` 와 `out/` 정적 서버를 동시에 띄워 한 하네스에서 비교한다.** 빌드 타임 분기는
+    "한쪽에서 보이고 반대쪽에서 안 보인다" 가 요구사항이라 한쪽만 봐서는 절반만 검증된다.
+    단 **`next dev` 와 `next build` 는 `.next/` 를 공유**하므로 변이 루프에서는 매번 dev 를 죽였다 다시 띄워야 한다.
+  - **미커밋 구현을 `git checkout -- <file>` 로 복원하면 구현이 통째로 날아간다.** 변이 테스트 1회차에서 이걸로
+    M2~M4 가 원본 파일을 패치하게 되어(치환 문자열 불일치 → no-op) 세 변이가 모두 같은 베이스라인을 돌았다.
+    **변이 복원은 `/tmp` 파일 스냅샷에서 하고, 패치 스크립트에 `assert <찾을 문자열> in s` 를 넣어
+    no-op 변이를 즉시 드러낼 것.** 변이 결과가 여러 건 똑같이 나오면 그것부터 의심한다.
+  - **`document.body.textContent` 는 `<script>` 안의 RSC 페이로드까지 긁는다.** Next 의 기본 notFound 문구
+    (`404: This page could not be found.`)가 모든 페이지 페이로드에 들어 있어 "404 인가?" 판정이 항상 참이 된다.
+    화면에 보이는 글자만 볼 때는 **`innerText`** 를 쓰고, 라우트 존재 여부는 `fetch(url).status` 로 따로 확인할 것.
 ---

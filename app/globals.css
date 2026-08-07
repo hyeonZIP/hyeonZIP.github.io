@@ -238,7 +238,10 @@ a {
 }
 
 /* 좁은 화면에서는 여백을 줄여 헤더 한 줄을 유지한다
-   (항목이 늘어나면 여기 값도 다시 확인할 것). */
+   (항목이 늘어나면 여기 값도 다시 확인할 것).
+   탭이 3개(Blog/Portfolio/Resume)가 되면서 360px 는 여백만으로 못 맞춘다 —
+   한 줄에 남길 우선순위는 로고 + 탭 + 테마 토글이고, 소유자용 글쓰기 버튼을 뺀다
+   (/write/ 는 URL 로 접근 가능하고 에디터 자체가 넓은 화면용이다). */
 @media (max-width: 560px) {
   .site-header__inner {
     gap: var(--space-2);
@@ -250,7 +253,11 @@ a {
   }
 
   .site-nav__link {
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .site-header__write {
+    display: none;
   }
 }
 
@@ -309,6 +316,22 @@ a {
   font-size: var(--font-size-2xl);
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+/* 제목 줄 우측에 동작 버튼(PDF 저장 등)을 놓는 줄.
+   버튼이 인쇄에서 빠져도(.print-hide) 제목만 남은 같은 줄이라 여백이 흔들리지 않는다. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+/* .page-title 의 아래 여백은 이 줄의 margin 과 겹치므로 여기서만 지운다. */
+.page-header .page-title {
+  margin-bottom: 0;
 }
 
 .page-description {
@@ -1030,8 +1053,10 @@ a.series-box__name:hover {
   border-bottom: 1px solid var(--color-border);
 }
 
-/* .page-title 의 아래 여백은 gap 과 겹치므로 여기서만 지운다. */
-.portfolio-header .page-title {
+/* .page-title / .page-header 의 아래 여백은 gap 과 겹치므로 여기서만 지운다
+   (공용 클래스를 고치지 않고 컨테이너 스코프에서만 지우는 규칙). */
+.portfolio-header .page-title,
+.portfolio-header .page-header {
   margin-bottom: 0;
 }
 
@@ -1081,6 +1106,102 @@ a.series-box__name:hover {
 
 .portfolio-link:hover .portfolio-link__arrow {
   color: var(--color-accent);
+}
+
+/* ── 이력서 (/resume) ─────────────────────────────────────── */
+
+.resume {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  margin-top: var(--space-6);
+}
+
+.resume-section__title {
+  margin: 0 0 var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.resume-section__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* {기간 | 제목 · 부제 | 설명} — 넓은 화면에서는 기간을 왼쪽 열로 뺀다.
+   기간 열 폭은 '2025.03 ~ 재직 중' 한 줄이 들어가는 값이라 --space-* 로 표현되지 않는다.
+   --content-width 처럼 이름 붙인 레이아웃 치수로 두고 하드코딩을 한 곳에 모은다. */
+.resume-entry {
+  --resume-period-width: 148px;
+
+  display: grid;
+  grid-template-columns: var(--resume-period-width) 1fr;
+  gap: var(--space-2) var(--space-5);
+}
+
+.resume-entry__period {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* 기간이 없는 항목(예: 기간 미기재 병역)도 본문 열이 밀리지 않게 열을 고정한다. */
+.resume-entry__body {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.resume-entry__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.resume-entry__subtitle {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.resume-entry__subtitle::before {
+  content: '·';
+  margin-right: var(--space-2);
+}
+
+.resume-entry__description {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+
+/* 좁은 화면에서는 기간을 제목 위로 올려 1단으로 편다. */
+@media (max-width: 560px) {
+  .resume-entry {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .resume-entry__body {
+    grid-column: auto;
+  }
 }
 
 /* ── 마크다운 본문 ────────────────────────────────────────── */
@@ -1387,14 +1508,45 @@ a.series-box__name:hover {
   font-weight: 700;
 }
 
-/* ── 에디터 (/write) ──────────────────────────────────────────
-   본문 폭(--content-width)보다 넓어야 분할 화면이 쓸모 있다.
-   부모(.site-main)가 뷰포트 가운데 정렬이므로 음수 margin 으로 폭만 넓힌다. */
+/* ── 에디터 2단 레이아웃 (/write) ─────────────────────────────
+   좌: draft 목록 / 우: 에디터. 본문 폭(--content-width)보다 넓어야 분할 화면이 쓸모 있어서
+   .blog-layout 과 같은 음수 margin-inline 패턴으로 부모(.site-main)를 벗어난다.
+   폭 계산식은 목록이 생기기 전의 .editor 와 같다 — 바깥 폭은 그대로 두고 목록이 붙는 만큼
+   에디터 칸만 좁아진다. */
+
+.editor-layout {
+  --draft-list-width: 220px;
+  --editor-layout-width: min(var(--wide-width), calc(100vw - 2 * var(--space-6)));
+  width: var(--editor-layout-width);
+  margin-inline: calc((100% - var(--editor-layout-width)) / 2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.editor-layout > .draft-list {
+  flex: 0 0 var(--draft-list-width);
+  /* 긴 제목(.draft-list__select 는 white-space: nowrap)이 flex 자동 최소 크기를 밀어올려
+     목록 칸이 220px 보다 넓어지는 걸 막는다. 안쪽 버튼의 overflow: hidden 은 그 버튼의
+     최소 크기만 0 으로 만들 뿐, overflow 가 visible 인 .draft-list 에는 효과가 없다. */
+  min-width: 0;
+}
+
+/* 좁은 화면: 목록만 감춘다(.blog-layout 과 같은 900px 경계).
+   .blog-layout 과 달리 1단으로 되돌릴 때도 폭 해제는 하지 않는다 —
+   에디터는 좁은 화면에서도 .site-main 보다 넓게 쓴다(목록이 있기 전과 같은 폭). */
+@media (max-width: 900px) {
+  .editor-layout > .draft-list {
+    display: none;
+  }
+}
+
+/* ── 에디터 (/write) ────────────────────────────────────────── */
 
 .editor {
-  --editor-width: min(var(--wide-width), calc(100vw - 2 * var(--space-6)));
-  width: var(--editor-width);
-  margin-inline: calc((100% - var(--editor-width)) / 2);
+  flex: 1;
+  /* 코드블럭·긴 URL 이 에디터 칸을 밀어내지 않게 (flex 기본 min-width: auto 무력화) */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -1764,5 +1916,337 @@ a.series-box__name:hover {
   .editor__split[data-pane='write'] .editor__preview,
   .editor__split[data-pane='preview'] .editor__source {
     display: none;
+  }
+}
+
+/* ── Draft 목록 (/write) ──────────────────────────────────────
+   내부 표현만 갖는다. 에디터 좌측 2단 배치와 좁은 화면 숨김은 페이지 레이아웃
+   (.editor-layout) 쪽이다 — .blog-sidebar / .blog-layout 과 같은 역할 분담. */
+
+.draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.draft-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 사이드바 제목의 톤을 .blog-sidebar__title 과 맞춘다(둘 다 본문 옆 보조 목록이다). */
+.draft-list__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+.draft-list__new {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.draft-list__new:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.draft-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 제목 버튼 + × 한 줄. 클릭(전환) 대상은 이 행 전체다. */
+.draft-list__item {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.draft-list__item:hover {
+  background: var(--color-surface-hover);
+}
+
+/* 활성 항목. hover 뒤에 와야 강조가 지워지지 않는다(.editor__tab 과 같은 규칙). */
+.draft-list__item[data-active='true'],
+.draft-list__item[data-active='true']:hover {
+  background: var(--color-accent-soft);
+}
+
+/* 제목은 한 줄로 자른다. overflow: hidden 이 flex 자동 최소 크기(min-width: auto)까지 0 으로
+   만들어 주므로 .blog-layout__main 과 달리 min-width: 0 이 따로 필요 없다 —
+   overflow 를 visible 로 되돌리면 그때는 같이 넣어야 ellipsis 가 산다. */
+.draft-list__select {
+  flex: 1;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.draft-list__item:hover .draft-list__select {
+  color: var(--color-accent);
+}
+
+.draft-list__item[data-active='true'] .draft-list__select {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* 태그 칩의 제거 버튼(.tag-chip__remove)과 같은 성격 — 배경 없이 색으로만 알린다. */
+.draft-list__remove {
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-base);
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.draft-list__remove:hover {
+  color: var(--color-danger);
+}
+
+.draft-list__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+}
+
+/* ── PDF 저장 버튼 ────────────────────────────────────────── */
+
+/* 페이지 제목 줄 우측에 놓는 버튼. 인쇄물에서 자기 자신이 빠지는 규칙은
+   클래스(.print-hide)로만 표현하고 아래 @media print 블록이 실제로 숨긴다. */
+.print-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.print-button:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* ── 인쇄 / PDF (@media print) ────────────────────────────────
+   인쇄 규칙의 단일 출처. **모든 규칙은 이 블록 안에만 둔다** — 밖으로 새면 화면이 같이 바뀐다.
+   인쇄에서 빼고 싶은 요소는 새 규칙 대신 .print-hide 를 붙일 것.
+
+   :root 에 다크 값이 들어 있으므로(라이트 값은 [data-theme='light'] 에만 있다)
+   여기서 토큰을 라이트 값으로 다시 정의하지 않으면 **다크 배경 그대로 인쇄된다**.
+   셀렉터 3개는 같은 특이도라 파일 끝이라는 순서로 이긴다. */
+@media print {
+  :root,
+  [data-theme='dark'],
+  [data-theme='light'] {
+    --color-bg: #ffffff;
+    --color-bg-elevated: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-hover: #ffffff;
+    --color-border: #d0d3d8;
+    --color-text: #000000;
+    --color-text-muted: #444a52;
+    --color-accent: #000000;
+    --color-accent-strong: #000000;
+    --color-accent-soft: transparent;
+    --color-header-bg: #ffffff;
+    --color-success: #000000;
+    --color-danger: #000000;
+    --shadow-sm: none;
+    --shadow-md: none;
+
+    --code-bg: #ffffff;
+    --code-bar-bg: #ffffff;
+    --code-border: #d0d3d8;
+    --code-text: #000000;
+    --code-comment: #444a52;
+    --code-keyword: #000000;
+    --code-string: #000000;
+    --code-number: #000000;
+    --code-function: #000000;
+    --code-type: #000000;
+    --code-variable: #000000;
+    --code-attr: #000000;
+    --code-meta: #000000;
+    color-scheme: light;
+  }
+
+  /* 배경은 인쇄하지 않는 게 기본값이라 '흰 종이 + 검은 글자' 로 간다
+     (print-color-adjust: exact 로 배경을 강제하지 않는다 — 잉크·가독성). */
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  /* 화면에만 있는 것들. 특이도가 더 높은 규칙(.blog-layout > .blog-sidebar 등)도
+     확실히 덮도록 !important 를 쓴다.
+     푸터(© hyeonZIP)도 사이트 껍데기라 뺀다 — 이력서 PDF 마지막 줄에 저작권 표시가 남지 않아야 한다. */
+  .site-header,
+  .site-footer,
+  .theme-toggle,
+  .print-hide,
+  .comments,
+  .post-stats,
+  .blog-sidebar {
+    display: none !important;
+  }
+
+  /* 뷰포트 높이는 용지 높이로 잡혀 빈 페이지를 만들 수 있다. */
+  .site-shell {
+    min-height: 0;
+  }
+
+  /* 본문 폭 제한을 풀어 용지 폭을 다 쓴다. */
+  .site-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* 부모보다 넓어지려고 음수 margin-inline 을 쓰는 화면들 — 용지에서는 그냥 폭 전체다. */
+  .blog-layout,
+  .editor-layout {
+    width: auto;
+    margin-inline: 0;
+  }
+
+  /* 항목이 페이지 경계에서 반으로 잘리지 않게. */
+  .resume-section,
+  .resume-entry,
+  .post-card,
+  .portfolio-card,
+  .series-box,
+  .codeblock,
+  blockquote,
+  table,
+  figure,
+  img {
+    break-inside: avoid;
+  }
+
+  /* 제목만 앞 페이지에 남는 것을 막는다. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  /* 링크는 밑줄 없는 검은 글자로. URL 을 괄호로 덧붙이지 않는다(이력서가 지저분해진다).
+     .markdown a 는 화면에서 강조색 + 밑줄이라 같은 특이도로 여기서 다시 덮는다. */
+  a,
+  .markdown a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  a::after {
+    content: none;
+  }
+
+  /* 카드 그리드는 용지에서 1열로 편다 — 좁은 칸에 2열이 들어가면 요약이 잘게 쪼개진다. */
+  .portfolio-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  /* 이미지는 용지 폭을 넘지 않게. .portfolio-card__image 는 썸네일 칸을 채우는
+     object-fit 이라 height 는 건드리지 않는다(비율은 .portfolio-card__thumb 의 aspect-ratio 가 잡는다). */
+  img {
+    max-width: 100%;
+  }
+
+  /* 1열이 되면 썸네일 칸이 용지 폭 전체라 16/9 가 ~440px 가 된다 — 카드 한 장이 한 페이지를
+     차지하지 않도록 높이만 묶는다(잘라내기는 object-fit: cover 가 이미 하고 있다). */
+  .portfolio-card__thumb {
+    aspect-ratio: auto;
+    height: 140px;
+  }
+
+  /* 종이에서는 링크를 누를 수 없으니 주소를 글자로 덧붙인다(위 a::after { content: none } 을
+     클래스 특이도로 이긴다). 표시 이름은 로더의 LINK_LABELS 가 이미 그려둔 텍스트라 여기서 만들지 않는다.
+     버튼 모양(테두리·알약)은 화면 전용이라 벗기고 한 줄에 하나씩 세운다. */
+  .portfolio-links {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .portfolio-link {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: normal;
+  }
+
+  .portfolio-link::after {
+    content: ' ' attr(href);
+    font-weight: 400;
+    /* 긴 URL 이 용지 밖으로 나가지 않게 어디서든 끊는다. */
+    word-break: break-all;
+  }
+
+  .portfolio-link__arrow {
+    display: none;
+  }
+
+  /* 코드블럭은 화면에서 가로 스크롤이지만 종이에는 스크롤이 없다 — 잘리는 대신 줄바꿈시킨다. */
+  .codeblock pre {
+    overflow-x: visible;
+  }
+
+  .codeblock pre,
+  .codeblock pre code {
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 }

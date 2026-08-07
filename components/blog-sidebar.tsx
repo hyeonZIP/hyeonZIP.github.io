@@ -24,7 +24,7 @@ export function BlogSidebar({ tags, series }: { tags: TagCount[]; series: Series
       {tags.length > 0 && (
         <section className="blog-sidebar__section" aria-labelledby="blog-sidebar-tags">
           <h2 className="blog-sidebar__title" id="blog-sidebar-tags">
-            태그
+            Tags
           </h2>
           <ul className="blog-sidebar__list">
             {tags.map(({ tag, count }) => (
@@ -43,7 +43,7 @@ export function BlogSidebar({ tags, series }: { tags: TagCount[]; series: Series
       {series.length > 0 && (
         <section className="blog-sidebar__section" aria-labelledby="blog-sidebar-series">
           <h2 className="blog-sidebar__title" id="blog-sidebar-series">
-            시리즈
+            Series
           </h2>
           <ul className="blog-sidebar__list">
             {series.map(({ series: name, count }) => (

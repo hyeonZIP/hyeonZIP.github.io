@@ -22,7 +22,7 @@ export function PostCard({ post }: { post: PostMeta }) {
       </Link>
 
       {/* 태그 칩은 링크라서 카드 <Link> 바깥에 있어야 한다 (링크 중첩 방지). */}
-      <TagChips tags={post.tags} label={`${post.title} 태그`} />
+      <TagChips tags={post.tags} label={`${post.title} Tags`} />
     </li>
   );
 }

@@ -26,6 +26,11 @@ type Status = {
 type PublishPanelProps = {
   draft: PostDraft;
   onSlugChange: (slug: string) => void;
+  /**
+   * 커밋이 성공한 뒤. 발행된 글을 임시저장 목록에서 어떻게 정리할지는
+   * 호출부(`post-editor.tsx`)가 정한다 — 이 패널은 성공 사실만 알린다.
+   */
+  onPublished: () => void;
 };
 
 /**
@@ -35,7 +40,7 @@ type PublishPanelProps = {
  * PAT 는 이 브라우저의 localStorage 에만 남고(`lib/github.ts` 가 키의 단일 출처),
  * frontmatter 생성 규칙은 `lib/post-file.ts` 에 있다 — 이 컴포넌트는 입력과 피드백만 맡는다.
  */
-export function PublishPanel({ draft, onSlugChange }: PublishPanelProps) {
+export function PublishPanel({ draft, onSlugChange, onPublished }: PublishPanelProps) {
   const [token, setToken] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
@@ -99,12 +104,13 @@ export function PublishPanel({ draft, onSlugChange }: PublishPanelProps) {
         message: `${sha ? '수정' : '발행'}했습니다. 배포가 끝나면 /posts/${slug}/ 에서 볼 수 있습니다.`,
         url,
       });
+      onPublished();
     } catch (error) {
       setStatus({ tone: 'error', message: publishErrorMessage(error) });
     } finally {
       setPublishing(false);
     }
-  }, [draft, path, slug, token]);
+  }, [draft, onPublished, path, slug, token]);
 
   return (
     <section className="publish" aria-label="발행">
