@@ -132,6 +132,14 @@
       }
       li.append(time, rail, cell); list.append(li);
     });
+    const tr = d.trains, box = $('#trains'); box.replaceChildren();
+    if (tr) {
+      const tb = el('table'), hr = el('tr'), tbody = el('tbody'), th = el('thead');
+      tr.head.forEach((h) => { const c = el('th', '', h); c.scope = 'col'; hr.append(c); });
+      tr.rows.forEach((r, k) => { const row = el('tr', k === tr.main ? 'main' : ''); r.forEach((x) => row.append(el('td', '', x))); tbody.append(row); });
+      const a = el('a', '', '게이세이 공식 시간표 열기'); a.href = tr.url; a.target = '_blank'; a.rel = 'noopener';
+      th.append(hr); tb.append(th, tbody); box.append(el('h3', '', tr.title), tb, a);
+    }
     bounds = L.latLngBounds(all); spread(); fitDay();
   }
   DAYS.forEach((d, i) => {
