@@ -1,0 +1,103 @@
+// 일정과 정산 기본값. 시각 뒤 est: true 는 공식 시각표가 아닌 추정이다.
+window.PLACES = {
+  t1:      { name: '나리타공항 제1터미널', at: [35.763092, 140.386406] },
+  nrt1:    { name: '나리타공항역 (T1역)', at: [35.765397, 140.385990] },
+  nrt2:    { name: '공항 제2빌딩역 (T2·3역)', at: [35.773197, 140.387212] },
+  t3:      { name: '나리타공항 제3터미널', at: [35.778357, 140.384968] },
+  nippori: { name: '닛포리역', at: [35.728380, 139.770982] },
+  ike:     { name: '이케부쿠로역 (JR)', at: [35.730185, 139.711151] },
+  ikeS:    { name: '이케부쿠로역 (세이부선)', at: [35.728092, 139.711037] },
+  hotel:   { name: '호텔 메트로폴리탄 도쿄 이케부쿠로', at: [35.728382, 139.708000] },
+  tosh:    { name: '도시마엔역', at: [35.742419, 139.647977] },
+  studio:  { name: '해리포터 스튜디오 투어 도쿄', at: [35.745634, 139.645657] },
+};
+
+window.LINES = {
+  skyliner: { name: '게이세이 스카이라이너', color: '#1c3f94', icon: '🚄' },
+  yamanote: { name: 'JR 야마노테선', color: '#7cb518', icon: '🚃' },
+  seibu:    { name: '세이부선', color: '#ef7a00', icon: '🚃' },
+  walk:     { name: '도보', color: '#6b7680', icon: '🚶' },
+};
+
+// stop: 머무는 곳, move: 다음 장소까지 이동
+window.DAYS = [
+  {
+    date: '2026-12-18', label: '18', dow: '금', title: '나리타에서 이케부쿠로로',
+    items: [
+      { stop: 't1', time: '12:00', title: '나리타공항 도착',
+        note: '부산 출발은 T1에 12:00, 인천 출발은 T2에 12:05 도착. 입국심사와 수하물에 1시간~1시간 30분쯤 걸린다고 본다.' },
+      { move: 'walk', to: 'nrt1', mins: '약 5분', note: '역 창구에서 스카이라이너 왕복권을 교환한다. 교환하기 전에 서로 연락해 같은 열차로 맞춘다.' },
+      { stop: 'nrt1', time: '13:38', title: '스카이라이너 탑승',
+        note: '늦으면 13:58, 14:18 열차를 탄다.' },
+      { move: 'skyliner', to: 'nippori', via: 'nrt2', dep: '13:38', arr: '14:18', mins: '40분', fare: '왕복권 1인 ¥4,500',
+        note: '인천 출발은 다음 역인 T2·3역에서 13:42에 같은 열차를 탄다.' },
+      { stop: 'nippori', time: '14:18', title: '닛포리역에서 환승', note: 'JR 야마노테선 11번 승강장, 이케부쿠로·신주쿠 방면.' },
+      { move: 'yamanote', to: 'ike', dep: '14:26', arr: '14:39', mins: '13분', fare: '1인 ¥209' },
+      { stop: 'ike', time: '14:39', title: '이케부쿠로역 도착', note: '메트로폴리탄 개찰구로 나간다 (07:00~23:00에만 열림).' },
+      { move: 'walk', to: 'hotel', mins: '개찰구에서 1분' },
+      { stop: 'hotel', time: '15:00', title: '숙소 체크인', tag: '예약 전',
+        note: '체크인은 15:00부터. 일찍 도착하면 1층 벨데스크에 짐을 맡긴다.' },
+      { free: true, time: '저녁', title: '자유 시간' },
+    ],
+  },
+  {
+    date: '2026-12-19', label: '19', dow: '토', title: '해리포터 스튜디오',
+    items: [
+      { free: true, time: '오전', title: '자유 시간' },
+      { stop: 'hotel', time: '11:15', est: true, title: '숙소에서 출발' },
+      { move: 'walk', to: 'ikeS', mins: '약 5분', est: true },
+      { stop: 'ikeS', time: '11:30', est: true, title: '세이부선 탑승', note: '도시마엔행 직통 열차를 탄다.' },
+      { move: 'seibu', to: 'tosh', mins: '17분', fare: '1인 ¥207' },
+      { stop: 'tosh', time: '11:50', est: true, title: '도시마엔역 도착' },
+      { move: 'walk', to: 'studio', mins: '2분' },
+      { stop: 'studio', time: '12:30', title: '해리포터 스튜디오 입장', tag: '예약 필요',
+        note: '예약 시각 1시간 전부터 들어갈 수 있다. 30분 넘게 늦으면 입장이 보장되지 않는다. 관람은 3~4시간, 재입장 불가.' },
+      { move: 'walk', to: 'tosh', mins: '2분' },
+      { stop: 'tosh', time: '16:30', est: true, title: '도시마엔역에서 돌아오기' },
+      { move: 'seibu', to: 'ikeS', mins: '17분', fare: '1인 ¥207' },
+      { stop: 'ikeS', time: '17:00', est: true, title: '이케부쿠로역 도착' },
+      { free: true, time: '저녁', title: '자유 시간' },
+    ],
+  },
+  {
+    date: '2026-12-20', label: '20', dow: '일', title: '나리타에서 귀국',
+    items: [
+      { stop: 'hotel', time: '06:35', est: true, title: '체크아웃',
+        note: '메트로폴리탄 개찰구는 07:00에 열린다. 서쪽 출구(남)로 들어간다.' },
+      { move: 'walk', to: 'ike', mins: '약 3분' },
+      { stop: 'ike', time: '06:56', title: '야마노테선 탑승', note: '7번 승강장, 우에노·도쿄 방면.' },
+      { move: 'yamanote', to: 'nippori', dep: '06:56', arr: '07:09', mins: '13분', fare: '1인 ¥209' },
+      { stop: 'nippori', time: '07:20', title: '스카이라이너 탑승', note: '늦어도 07:45 열차는 타야 한다.' },
+      { move: 'skyliner', to: 'nrt2', dep: '07:20', arr: '08:01', mins: '41분', fare: '왕복권 사용' },
+      { stop: 'nrt2', time: '08:01', title: '인천행은 여기서 내린다',
+        note: 'T3까지 걸어서 약 13분. 11:00 출발.' },
+      { move: 'skyliner', to: 'nrt1', part: true, mins: '약 4분', est: true, note: '부산행은 종점까지 간다.' },
+      { stop: 'nrt1', time: '08:05', est: true, title: 'T1역 도착' },
+      { move: 'walk', to: 't1', mins: '약 5분' },
+      { stop: 't1', time: '11:45', title: '부산행 출발' },
+    ],
+  },
+];
+
+// 정산 기본 항목. payer: 'busan' | 'incheon' | 'each'(각자 결제), amount 는 2인 합계
+window.SEED = [
+  { id: 's1', date: '2026-12-18', time: '13:30', cat: 'move', title: '스카이라이너 왕복권 2장', amount: 9000, cur: 'JPY', payer: 'each' },
+  { id: 's2', date: '2026-12-18', time: '14:26', cat: 'move', title: '야마노테선 닛포리 → 이케부쿠로', amount: 418, cur: 'JPY', payer: 'each' },
+  { id: 's3', date: '2026-12-18', time: '15:00', cat: 'stay', title: '숙소 2박', amount: 77517, cur: 'JPY', payer: 'busan' },
+  { id: 's4', date: '2026-12-18', time: '15:01', cat: 'stay', title: '숙박세', amount: 800, cur: 'JPY', payer: 'busan' },
+  { id: 's5', date: '2026-12-19', time: '11:30', cat: 'move', title: '세이부선 이케부쿠로 → 도시마엔', amount: 414, cur: 'JPY', payer: 'each' },
+  { id: 's6', date: '2026-12-19', time: '12:30', cat: 'ticket', title: '해리포터 스튜디오 2장', amount: 14600, cur: 'JPY', payer: 'busan' },
+  { id: 's7', date: '2026-12-19', time: '16:30', cat: 'move', title: '세이부선 도시마엔 → 이케부쿠로', amount: 414, cur: 'JPY', payer: 'each' },
+  { id: 's8', date: '2026-12-20', time: '06:56', cat: 'move', title: '야마노테선 이케부쿠로 → 닛포리', amount: 418, cur: 'JPY', payer: 'each' },
+];
+
+window.TODO = [
+  { id: 'hp', title: '해리포터 스튜디오 예매', note: '19일 12:30, 성인 2명 ¥14,600. 환불 불가, 시간 변경은 1건 ¥1,500.', url: 'https://www.wbstudiotour.jp/en/tickets/' },
+  { id: 'hotel', title: '숙소 예약', note: '12-18 ~ 12-20, 트윈룸. 무료 취소 마감 시각을 확인한다.', url: 'https://ikebukuro.metropolitan.jp/' },
+  { id: 'sky', title: '스카이라이너 왕복권 구매', note: '각자 1장씩 ¥4,500. 나리타의 두 역에서만 교환된다.', url: 'https://www.keisei.co.jp/keisei/tetudou/skyliner/e-ticket/en/' },
+  { id: 'vjw', title: 'Visit Japan Web 등록', note: '입국심사와 세관 신고를 미리 등록하고 코드를 저장한다.', url: 'https://services.digital.go.jp/en/visit-japan-web/' },
+  { id: 'suica', title: 'Suica 준비', note: 'Welcome Suica는 남은 돈이 환불되지 않으니 조금씩 충전한다.', url: 'https://www.jreast.co.jp/ko/multi/welcomesuica/welcomesuica.html' },
+  { id: 'net', title: '로밍 또는 eSIM', note: '18일 공항에서 서로 연락해야 하니 도착 전에 준비한다.' },
+  { id: 'pass', title: '여권과 항공권 확인', note: '유효기간, 영문 이름 철자.' },
+  { id: 'cash', title: '엔화 현금 조금', note: '교통카드 충전과 현금만 받는 가게에 대비한다.' },
+];

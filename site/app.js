@@ -1,0 +1,290 @@
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const store = {
+    get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+  let toastTimer;
+  const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); };
+  const copyText = async (text, ok) => {
+    try { await navigator.clipboard.writeText(text); toast(ok); }
+    catch { toast('복사하지 못했습니다. 브라우저의 복사 권한을 확인해 주세요.'); }
+  };
+
+  /* ---------- 탭 ---------- */
+  const TABS = ['route', 'money', 'todo'];
+  function showTab(name) {
+    if (!TABS.includes(name)) name = 'route';
+    TABS.forEach((t) => { $('#view-' + t).hidden = t !== name; $('#tab-' + t).setAttribute('aria-selected', t === name); });
+    store.set('tokyo.tab', name);
+    if (name === 'route') { map.invalidateSize(); fitDay(); }
+  }
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); window.scrollTo(0, 0); }));
+
+  /* ---------- 지도 ---------- */
+  const map = L.map('map', { zoomSnap: 0.25, scrollWheelZoom: true });
+  map.attributionControl.setPrefix(false);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  map.setView([35.75, 140.0], 10);
+  const layer = L.layerGroup().addTo(map);
+  let day = 0, pins = [], bounds = null;
+
+  const near = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  function track(mode, from, to) {
+    const a = PLACES[from].at, b = PLACES[to].at, r = ROUTES[mode];
+    if (!r) return [a, b];
+    const idx = (p) => r.reduce((best, q, i) => (near(q, p) < near(r[best], p) ? i : best), 0);
+    const i = idx(a), j = idx(b);
+    const cut = i <= j ? r.slice(i, j + 1) : r.slice(j, i + 1).reverse();
+    return [a, ...cut, b];
+  }
+  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fit = (b, max = 16) => map.fitBounds(b, { padding: [44, 44], maxZoom: max, animate: motion });
+  const fitDay = () => { if (bounds) fit(bounds); };
+  $('#fit').addEventListener('click', () => { select(null); fitDay(); });
+
+  // 겹치는 번호표는 한 장으로 합친다 (예: 3·4·5). 확대하면 다시 나뉜다
+  function spread() {
+    const groups = [];
+    pins.forEach((p) => {
+      const pt = map.latLngToLayerPoint(p.at);
+      const g = groups.find((x) => Math.abs(x.y - pt.y) < 30 && Math.abs(x.x - pt.x) < 32);
+      if (g) g.pins.push(p); else groups.push({ x: pt.x, y: pt.y, pins: [p] });
+    });
+    groups.forEach((g) => g.pins.forEach((p, i) => {
+      const nums = g.pins.flatMap((q) => q.text.split('·')).map(Number).sort((x, y) => x - y).join('·');
+      const html = i ? '' : `<div class="pin${g.pins.some((q) => q.on) ? ' on' : ''}">${nums}</div>`;
+      p.marker.setIcon(L.divIcon({ className: '', html, iconSize: i ? [0, 0] : null, iconAnchor: [i ? 0 : 14, i ? 0 : 14] }));
+    }));
+  }
+  map.on('zoomend', spread);
+
+  function select(li) {
+    document.querySelectorAll('.line li.on').forEach((n) => n.classList.remove('on'));
+    if (li) li.classList.add('on');
+    pins.forEach((p) => { p.on = !!li && p.key === li.dataset.key; });
+    spread();
+  }
+
+  function renderDay(i) {
+    day = i; store.set('tokyo.day', i);
+    const d = DAYS[i], list = $('#line');
+    [...$('#days').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    $('#day-title').textContent = d.title;
+    list.replaceChildren(); layer.clearLayers(); pins = [];
+    const all = []; let no = 0, here = null;
+
+    d.items.forEach((it) => {
+      const li = el('li', it.move ? 'move ' + it.move : it.free ? 'free' : 'stop');
+      const time = el('div', 'time', it.move ? '' : it.time);
+      if (it.est && !it.move) time.append(el('span', 'est', '추정'));
+      const rail = el('div', 'rail');
+      const body = el(it.free ? 'div' : 'button', 'body');
+      if (!it.free) body.type = 'button';
+
+      if (it.move) {
+        const line = LINES[it.move], from = here, pts = track(it.move, from, it.to);
+        li.style.setProperty('--c', line.color);
+        body.append(el('strong', '', `${line.icon} ${line.name}`));
+        const meta = el('span', 'meta');
+        if (it.dep) meta.append(el('span', '', `${it.dep} → ${it.arr}`));
+        meta.append(el('span', '', it.mins + (it.est ? ' (추정)' : '')));
+        if (it.fare) meta.append(el('span', '', it.fare));
+        body.append(meta);
+        if (it.note) body.append(el('span', 'note', it.note));
+        const walk = it.move === 'walk';
+        if (!walk) L.polyline(pts, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(layer);
+        const poly = L.polyline(pts, walk ? { color: '#44525c', weight: 4, dashArray: '1 8' } : { color: line.color, weight: 5 }).addTo(layer);
+        poly.bindTooltip(line.name, { sticky: true });
+        const go = () => { select(li); fit(L.latLngBounds(pts), 17); };
+        body.addEventListener('click', go);
+        poly.on('click', () => { go(); li.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
+        all.push(...pts); here = it.to;
+      } else if (it.stop) {
+        here = it.stop; no += 1;
+        const p = PLACES[it.stop];
+        li.dataset.key = it.stop;
+        rail.append(el('span', 'no', no));
+        const h = el('strong', '', it.title); body.append(h);
+        if (it.tag) body.append(el('span', 'tag', it.tag));
+        body.append(el('span', 'place', p.name));
+        if (it.note) body.append(el('span', 'note', it.note));
+        body.addEventListener('click', () => { select(li); map.setView(p.at, 16, { animate: motion }); });
+        const pin = pins.find((x) => x.key === it.stop);
+        if (pin) pin.text += '·' + no;
+        else {
+          const m = L.marker(p.at, { title: p.name, alt: p.name }).addTo(layer);
+          m.on('click', () => { select(li); li.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
+          pins.push({ key: it.stop, at: p.at, text: String(no), marker: m, on: false });
+        }
+        all.push(p.at);
+      } else {
+        rail.append(el('span', 'no', ''));
+        body.append(el('strong', '', it.title));
+      }
+      const cell = el('div'); cell.append(body);
+      if (it.stop) {
+        const a = el('a', 'map-link', '구글 지도에서 열기'); const [y, x] = PLACES[it.stop].at;
+        a.href = `https://www.google.com/maps/search/?api=1&query=${y},${x}`; a.target = '_blank'; a.rel = 'noopener';
+        cell.append(a);
+      }
+      li.append(time, rail, cell); list.append(li);
+    });
+    bounds = L.latLngBounds(all); spread(); fitDay();
+  }
+  DAYS.forEach((d, i) => {
+    const b = el('button'); b.type = 'button'; b.append(el('b', '', d.label), ` ${d.dow}`);
+    b.addEventListener('click', () => renderDay(i)); $('#days').append(b);
+  });
+
+  /* ---------- 정산 ---------- */
+  const CATS = { move: '교통', food: '식비', ticket: '티켓', stay: '숙소', etc: '기타' };
+  const PAYERS = { busan: '부산 출발', incheon: '인천 출발', each: '각자' };
+  const KEY = 'tokyo.ledger.v1';
+  const EXTRA_DATES = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'];
+  const DATES = [...EXTRA_DATES, ...DAYS.map((d) => d.date)];
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  // 공유 링크와 저장소에서 온 값은 모두 여기서 검사한다
+  function clean(x) {
+    if (!x || typeof x !== 'object') return null;
+    const amount = Math.round(Number(x.amount));
+    if (typeof x.id !== 'string' || !/^[\w-]{1,24}$/.test(x.id)) return null;
+    if (!DATES.includes(x.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)) return null;
+    if (!own(CATS, x.cat) || !own(PAYERS, x.payer) || !(amount >= 0 && amount <= 1e8)) return null;
+    return { id: x.id, date: x.date, time: x.time, cat: x.cat, title: String(x.title ?? '').slice(0, 60), amount,
+      cur: x.cur === 'KRW' ? 'KRW' : 'JPY', payer: x.payer, paid: !!x.paid, gone: !!x.gone, at: Number(x.at) || 0 };
+  }
+  const load = (a) => (Array.isArray(a) ? a.map(clean).filter(Boolean) : null);
+  let items = load(store.get(KEY, null)) || SEED.map((s) => clean(s));
+  let rate = Number(store.get('tokyo.rate', 820)) || 820;
+  const save = () => { if (!store.set(KEY, items)) toast('저장하지 못했습니다. 비공개 모드인지 확인해 주세요.'); };
+  const live = () => items.filter((x) => !x.gone).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time) || a.id.localeCompare(b.id));
+
+  const won = (n) => '₩' + Math.round(n).toLocaleString('ko-KR');
+  const money = (x) => (x.cur === 'KRW' ? '₩' : '¥') + x.amount.toLocaleString('ko-KR');
+  const toWon = (x) => (x.cur === 'KRW' ? x.amount : (x.amount * rate) / 100);
+
+  function totals() {
+    let net = 0, per = 0, paid = 0, waiting = 0; // net > 0 이면 인천 출발이 부산 출발에게 보낸다
+    live().forEach((x) => {
+      const w = toWon(x); per += w / 2;
+      if (x.paid) { paid += w / 2; if (x.payer === 'busan') net += w / 2; if (x.payer === 'incheon') net -= w / 2; }
+      else waiting += 1;
+    });
+    return { net: Math.round(net), per, paid, waiting };
+  }
+  const verdict = (t) => (t.net === 0 ? null : t.net > 0 ? ['인천 출발', '부산 출발'] : ['부산 출발', '인천 출발']);
+
+  function renderMoney() {
+    const t = totals(), v = verdict(t), box = $('#result'); box.replaceChildren();
+    if (v) {
+      box.append(el('p', 'who', `${v[0]} → ${v[1]}에게 보낼 돈`), el('p', 'big', won(Math.abs(t.net))),
+        el('p', 'who', `약 ¥${Math.round((Math.abs(t.net) / rate) * 100).toLocaleString('ko-KR')}`));
+    } else {
+      box.append(el('p', 'big', '보낼 돈 없음'), el('p', 'who', '지출을 눌러 “결제했음”을 체크하면 여기서 계산됩니다.'));
+    }
+    const dl = el('dl', 'sums');
+    [['1인 결제 완료', won(t.paid)], ['1인 전체 예상', won(t.per)], ['결제 전', t.waiting + '건']].forEach(([a, b]) => { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); dl.append(d); });
+    box.append(dl);
+
+    const wrap = $('#ledger'); wrap.replaceChildren(); const list = live();
+    const dayOf = (date) => DAYS.find((d) => d.date === date);
+    DATES.forEach((date) => {
+      const rows = list.filter((x) => x.date === date), d = dayOf(date);
+      if (!d && !rows.length) return;
+      const sec = el('section', 'day'), head = el('header');
+      head.append(el('h3', '', d ? `${d.label}일 ${d.dow}요일` : `${Number(date.slice(8))}일 (출발 전)`),
+        el('span', '', `1인 ${won(rows.reduce((s, x) => s + toWon(x) / 2, 0))}`));
+      const ul = el('ul', 'rows');
+      rows.forEach((x) => {
+        const li = el('li'), b = el('button', 'row'); b.type = 'button';
+        const mid = el('span'), sub = el('small', '', `${CATS[x.cat]} · ${x.payer === 'each' ? '각자 결제' : PAYERS[x.payer] + (x.paid ? '이 냄' : '이 낼 예정')} · `);
+        sub.append(el('span', x.paid ? 'done' : '', x.paid ? '결제 완료' : '결제 전'));
+        mid.append(el('strong', '', x.title || CATS[x.cat]), sub);
+        const amt = el('span', 'amt', money(x)); amt.append(el('small', '', `1인 ${won(toWon(x) / 2)}`));
+        b.append(el('time', '', x.time), mid, amt); b.addEventListener('click', () => edit(x)); li.append(b); ul.append(li);
+      });
+      if (!rows.length) ul.append(el('li', 'empty', '아직 지출이 없습니다.'));
+      const adds = el('div', 'adds');
+      ['food', 'move', 'ticket', 'etc'].forEach((c) => { const b = el('button', '', '+ ' + CATS[c]); b.type = 'button'; b.addEventListener('click', () => edit(null, { date, cat: c })); adds.append(b); });
+      sec.append(head, ul, adds); wrap.append(sec);
+    });
+  }
+
+  const dlg = $('#editor'), form = $('#form'); let editing = null;
+  const seg = (box, name, opts) => Object.entries(opts).forEach(([v, t]) => { const l = el('label'), i = el('input'); i.type = 'radio'; i.name = name; i.value = v; i.required = true; l.append(i, el('span', '', t)); $(box).append(l); });
+  seg('#seg-cat', 'cat', CATS); seg('#seg-payer', 'payer', PAYERS);
+  DATES.forEach((d) => { const o = el('option', '', `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`); o.value = d; form.date.append(o); });
+
+  function edit(x, preset = {}) {
+    editing = x; form.reset();
+    const now = new Date();
+    const v = x || { title: '', amount: '', cur: 'JPY', time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, payer: 'busan', paid: true, ...preset };
+    ['title', 'amount', 'cur', 'date', 'time', 'cat', 'payer'].forEach((k) => { form.elements[k].value = v[k]; });
+    form.paid.checked = v.paid;
+    $('#editor-title').textContent = x ? '지출 수정' : `${CATS[v.cat]} 추가`;
+    $('#remove').hidden = !x; dlg.showModal(); if (!x) form.elements.title.focus();
+  }
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    const next = clean({ id: editing ? editing.id : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: f.title.value.trim(), amount: f.amount.value, cur: f.cur.value, date: f.date.value, time: f.time.value, cat: f.cat.value, payer: f.payer.value, paid: f.paid.checked, at: Date.now() });
+    if (!next) { toast('입력한 값을 확인해 주세요.'); return; }
+    items = editing ? items.map((i) => (i.id === next.id ? next : i)) : [...items, next];
+    save(); renderMoney(); dlg.close();
+  });
+  $('#cancel').addEventListener('click', () => dlg.close());
+  $('#remove').addEventListener('click', () => { items = items.map((i) => (i.id === editing.id ? { ...i, gone: true, at: Date.now() } : i)); save(); renderMoney(); dlg.close(); toast('삭제했습니다.'); });
+  $('#rate').value = rate;
+  $('#rate').addEventListener('input', (e) => { const n = Number(e.target.value); if (n >= 100 && n <= 3000) { rate = n; store.set('tokyo.rate', n); renderMoney(); } });
+
+  // 공유: 주소의 # 뒤에 담으므로 서버로 전송되지 않는다
+  const pack = (a) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(a.map((x) => [x.id, x.date.slice(8), x.time, x.cat, x.title, x.amount, x.cur, x.payer, +x.paid, +x.gone, x.at]))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unpack = (s) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))))
+    .map(([id, d, time, cat, title, amount, cur, payer, paid, gone, at]) => clean({ id, date: '2026-12-' + d, time, cat, title, amount, cur, payer, paid, gone, at })).filter(Boolean);
+  $('#share').addEventListener('click', () => copyText(location.href.split('#')[0] + '#s=' + pack(items), '공유 링크를 복사했습니다.'));
+  $('#copy').addEventListener('click', () => {
+    const t = totals(), v = verdict(t), out = ['도쿄 여행 정산'];
+    DATES.forEach((d) => { const r = live().filter((x) => x.date === d && x.paid); if (r.length) out.push('', `[12/${d.slice(8)}]`, ...r.map((x) => `${x.time} ${x.title} ${money(x)} (${PAYERS[x.payer]})`)); });
+    out.push('', v ? `${v[0]} → ${v[1]}: ${won(Math.abs(t.net))} (100엔=${rate}원)` : '보낼 돈 없음');
+    copyText(out.join('\n'), '정산 결과를 복사했습니다.');
+  });
+
+  function readShared() {
+    const m = location.hash.match(/^#s=([\w-]+)$/); if (!m) return false;
+    let got = null; try { got = unpack(m[1]); } catch { /* 아래에서 알림 */ }
+    const done = () => { history.replaceState(null, '', location.pathname + location.search); $('#incoming').hidden = true; };
+    if (!got || !got.length) { done(); toast('공유 링크를 읽지 못했습니다.'); return false; }
+    $('#incoming').hidden = false;
+    $('#merge').onclick = () => {
+      const by = new Map(items.map((x) => [x.id, x]));
+      got.forEach((x) => { const o = by.get(x.id); if (!o || x.at > o.at) by.set(x.id, x); });
+      items = [...by.values()]; save(); renderMoney(); done(); toast('합쳤습니다.');
+    };
+    $('#skip').onclick = done;
+    return true;
+  }
+  window.addEventListener('hashchange', () => { if (readShared()) showTab('money'); });
+
+  /* ---------- 준비 ---------- */
+  const checked = store.get('tokyo.todo', {}) || {};
+  TODO.forEach((t) => {
+    const li = el('li', checked[t.id] ? 'done' : ''), lab = el('label'), c = el('input'), tx = el('span');
+    c.type = 'checkbox'; c.checked = !!checked[t.id];
+    c.addEventListener('change', () => { checked[t.id] = c.checked; li.className = c.checked ? 'done' : ''; store.set('tokyo.todo', checked); });
+    tx.append(el('strong', '', t.title), el('small', '', t.note)); lab.append(c, tx); li.append(lab);
+    if (t.url) { const a = el('a', '', '열기'); a.href = t.url; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', t.title + ' 페이지 열기'); li.append(a); }
+    $('#todo').append(li);
+  });
+
+  /* ---------- 시작 ---------- */
+  renderMoney();
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+  const todayIndex = DAYS.findIndex((d) => d.date === today);
+  renderDay(todayIndex >= 0 ? todayIndex : Math.min(Math.max(Number(store.get('tokyo.day', 0)) || 0, 0), DAYS.length - 1));
+  showTab(readShared() ? 'money' : store.get('tokyo.tab', 'route'));
+  addEventListener('resize', () => { if (!$('#view-route').hidden) { map.invalidateSize(); fitDay(); } });
+})();
