@@ -50,7 +50,7 @@ window.DAYS = [
       { move: 'seibu', to: 'tosh', mins: '17분', fare: '1인 ¥207' },
       { stop: 'tosh', time: '11:50', est: true, title: '도시마엔역 도착' },
       { move: 'walk', to: 'studio', mins: '2분' },
-      { stop: 'studio', time: '12:30', title: '해리포터 스튜디오 입장', tag: '예약 필요',
+      { stop: 'studio', time: '12:30', title: '해리포터 스튜디오 입장',
         note: '예약 시각 1시간 전부터 들어갈 수 있다. 30분 넘게 늦으면 입장이 보장되지 않는다. 관람은 3~4시간, 재입장 불가.' },
       { move: 'walk', to: 'tosh', mins: '2분' },
       { stop: 'tosh', time: '16:30', est: true, title: '도시마엔역에서 돌아오기' },
@@ -86,13 +86,13 @@ window.SEED = [
   { id: 's3', date: '2026-12-18', time: '15:00', cat: 'stay', title: '숙소 2박 (예약가 약 65만 원)', amount: 650000, cur: 'KRW', payer: 'busan' },
   { id: 's4', date: '2026-12-18', time: '15:01', cat: 'stay', title: '숙박세', amount: 800, cur: 'JPY', payer: 'busan' },
   { id: 's5', date: '2026-12-19', time: '11:30', cat: 'move', title: '세이부선 이케부쿠로 → 도시마엔', amount: 414, cur: 'JPY', payer: 'each' },
-  { id: 's6', date: '2026-12-19', time: '12:30', cat: 'ticket', title: '해리포터 스튜디오 2장', amount: 14600, cur: 'JPY', payer: 'busan' },
+  { id: 's6', date: '2026-12-19', time: '12:30', cat: 'ticket', title: '해리포터 스튜디오 2장', amount: 14600, cur: 'JPY', payer: 'busan', paid: true },
   { id: 's7', date: '2026-12-19', time: '16:30', cat: 'move', title: '세이부선 도시마엔 → 이케부쿠로', amount: 414, cur: 'JPY', payer: 'each' },
   { id: 's8', date: '2026-12-20', time: '06:56', cat: 'move', title: '야마노테선 이케부쿠로 → 닛포리', amount: 418, cur: 'JPY', payer: 'each' },
 ];
 
 window.TODO = [
-  { id: 'hp', title: '해리포터 스튜디오 예매', note: '19일 12:30, 성인 2명 ¥14,600. 환불 불가, 시간 변경은 1건 ¥1,500.', url: 'https://www.wbstudiotour.jp/en/tickets/' },
+  { id: 'hp', title: '해리포터 스튜디오 예매', done: true, note: '19일 12:30, 성인 2명 ¥14,600. 예매 완료. 환불 불가, 시간 변경은 1건 ¥1,500.', url: 'https://www.wbstudiotour.jp/en/tickets/' },
   { id: 'hotel', title: '숙소 예약', done: true, note: '호텔 메트로폴리탄, 12-18 ~ 12-20. 예약 완료.', url: 'https://ikebukuro.metropolitan.jp/' },
   { id: 'sky', title: '스카이라이너 왕복권 구매', note: '각자 1장씩 ¥4,500. 나리타의 두 역에서만 교환된다.', url: 'https://www.keisei.co.jp/keisei/tetudou/skyliner/e-ticket/en/' },
   { id: 'vjw', title: 'Visit Japan Web 등록', note: '입국심사와 세관 신고를 미리 등록하고 코드를 저장한다.', url: 'https://services.digital.go.jp/en/visit-japan-web/' },
