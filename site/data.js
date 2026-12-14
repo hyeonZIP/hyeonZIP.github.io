@@ -110,7 +110,7 @@ window.TODO = [
   { id: 'sky', title: '스카이라이너 왕복권 구매', note: '1인 ¥4,500. 승차역은 Narita Airport Terminal 2･3. 나리타의 두 역에서만 교환된다.', url: 'https://www.keisei.co.jp/keisei/tetudou/skyliner/e-ticket/ko/' },
   { id: 'vjw', title: 'Visit Japan Web 등록', note: '입국심사와 세관 신고를 미리 등록하고 코드를 저장한다.', url: 'https://services.digital.go.jp/en/visit-japan-web/' },
   { id: 'suica', title: 'Suica 준비', note: 'Welcome Suica는 남은 돈이 환불되지 않으니 조금씩 충전한다.', url: 'https://www.jreast.co.jp/ko/multi/welcomesuica/welcomesuica.html' },
-  { id: 'wifi', title: '포켓 와이파이 예약', note: '12-18 ~ 12-20. 김해공항 국제선 1층 3번 출구 옆에서 받고 반납한다(06:00~22:00). 제2터미널에서 만나기 전까지 친구는 쓸 수 없다.', url: 'https://www.wifidosirak.com/' },
+  { id: 'wifi', title: '포켓 와이파이 예약', done: true, note: '12-18 ~ 12-20. 예약 완료. 김해공항 국제선 1층 3번 출구 옆에서 받고 반납한다(06:00~22:00). 제2터미널에서 만나기 전까지 친구는 쓸 수 없다.', url: 'https://www.wifidosirak.com/' },
   { id: 'pass', title: '여권과 항공권 확인', note: '유효기간, 영문 이름 철자.' },
   { id: 'cash', title: '엔화 현금 조금', note: '교통카드 충전과 현금만 받는 가게에 대비한다.' },
 ];
