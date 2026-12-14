@@ -35,7 +35,7 @@ window.DAYS = [
       { move: 'yamanote', to: 'ike', dep: '14:26', arr: '14:39', mins: '13분', fare: '1인 ¥209' },
       { stop: 'ike', time: '14:39', title: '이케부쿠로역 도착', note: '메트로폴리탄 개찰구로 나간다 (07:00~23:00에만 열림).' },
       { move: 'walk', to: 'hotel', mins: '개찰구에서 1분' },
-      { stop: 'hotel', time: '15:00', title: '숙소 체크인', tag: '예약 전',
+      { stop: 'hotel', time: '15:00', title: '숙소 체크인',
         note: '체크인은 15:00부터. 일찍 도착하면 1층 벨데스크에 짐을 맡긴다.' },
       { free: true, time: '저녁', title: '자유 시간' },
     ],
@@ -83,7 +83,7 @@ window.DAYS = [
 window.SEED = [
   { id: 's1', date: '2026-12-18', time: '13:30', cat: 'move', title: '스카이라이너 왕복권 2장', amount: 9000, cur: 'JPY', payer: 'each' },
   { id: 's2', date: '2026-12-18', time: '14:26', cat: 'move', title: '야마노테선 닛포리 → 이케부쿠로', amount: 418, cur: 'JPY', payer: 'each' },
-  { id: 's3', date: '2026-12-18', time: '15:00', cat: 'stay', title: '숙소 2박', amount: 77517, cur: 'JPY', payer: 'busan' },
+  { id: 's3', date: '2026-12-18', time: '15:00', cat: 'stay', title: '숙소 2박 (예약가 약 65만 원)', amount: 650000, cur: 'KRW', payer: 'busan' },
   { id: 's4', date: '2026-12-18', time: '15:01', cat: 'stay', title: '숙박세', amount: 800, cur: 'JPY', payer: 'busan' },
   { id: 's5', date: '2026-12-19', time: '11:30', cat: 'move', title: '세이부선 이케부쿠로 → 도시마엔', amount: 414, cur: 'JPY', payer: 'each' },
   { id: 's6', date: '2026-12-19', time: '12:30', cat: 'ticket', title: '해리포터 스튜디오 2장', amount: 14600, cur: 'JPY', payer: 'busan' },
@@ -93,7 +93,7 @@ window.SEED = [
 
 window.TODO = [
   { id: 'hp', title: '해리포터 스튜디오 예매', note: '19일 12:30, 성인 2명 ¥14,600. 환불 불가, 시간 변경은 1건 ¥1,500.', url: 'https://www.wbstudiotour.jp/en/tickets/' },
-  { id: 'hotel', title: '숙소 예약', note: '12-18 ~ 12-20, 트윈룸. 무료 취소 마감 시각을 확인한다.', url: 'https://ikebukuro.metropolitan.jp/' },
+  { id: 'hotel', title: '숙소 예약', done: true, note: '호텔 메트로폴리탄, 12-18 ~ 12-20. 예약 완료.', url: 'https://ikebukuro.metropolitan.jp/' },
   { id: 'sky', title: '스카이라이너 왕복권 구매', note: '각자 1장씩 ¥4,500. 나리타의 두 역에서만 교환된다.', url: 'https://www.keisei.co.jp/keisei/tetudou/skyliner/e-ticket/en/' },
   { id: 'vjw', title: 'Visit Japan Web 등록', note: '입국심사와 세관 신고를 미리 등록하고 코드를 저장한다.', url: 'https://services.digital.go.jp/en/visit-japan-web/' },
   { id: 'suica', title: 'Suica 준비', note: 'Welcome Suica는 남은 돈이 환불되지 않으니 조금씩 충전한다.', url: 'https://www.jreast.co.jp/ko/multi/welcomesuica/welcomesuica.html' },

@@ -158,7 +158,9 @@
       cur: x.cur === 'KRW' ? 'KRW' : 'JPY', payer: x.payer, paid: !!x.paid, gone: !!x.gone, at: Number(x.at) || 0 };
   }
   const load = (a) => (Array.isArray(a) ? a.map(clean).filter(Boolean) : null);
-  let items = load(store.get(KEY, null)) || SEED.map((s) => clean(s));
+  const seeds = SEED.map((s) => clean(s));
+  // 저장된 기본 항목 중 직접 고치지 않은 것(at 0)은 data.js의 최신 값을 쓴다
+  let items = load(store.get(KEY, null))?.map((x) => (x.at ? x : seeds.find((s) => s.id === x.id) || x)) || seeds;
   let rate = Number(store.get('tokyo.rate', 820)) || 820;
   const save = () => { if (!store.set(KEY, items)) toast('저장하지 못했습니다. 비공개 모드인지 확인해 주세요.'); };
   const live = () => items.filter((x) => !x.gone).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time) || a.id.localeCompare(b.id));
@@ -271,6 +273,7 @@
 
   /* ---------- 준비 ---------- */
   const checked = store.get('tokyo.todo', {}) || {};
+  TODO.forEach((t) => { if (t.done) checked[t.id] ??= true; });
   TODO.forEach((t) => {
     const li = el('li', checked[t.id] ? 'done' : ''), lab = el('label'), c = el('input'), tx = el('span');
     c.type = 'checkbox'; c.checked = !!checked[t.id];
