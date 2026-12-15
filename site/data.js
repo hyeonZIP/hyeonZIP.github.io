@@ -108,7 +108,7 @@ window.TODO = [
   { id: 'hp', title: '해리포터 스튜디오 예매', done: true, note: '19일 12:30, 성인 2명 ¥14,600. 예매 완료. 환불 불가, 시간 변경은 1건 ¥1,500.', url: 'https://www.wbstudiotour.jp/en/tickets/' },
   { id: 'hotel', title: '숙소 예약', done: true, note: '호텔 메트로폴리탄, 12-18 ~ 12-20. 예약 완료.', url: 'https://ikebukuro.metropolitan.jp/' },
   { id: 'sky', title: '스카이라이너 왕복권 구매', done: true, note: '2명분 ¥9,000, 부산 출발이 결제. 1인 ¥4,500. 승차역은 Narita Airport Terminal 2･3. 나리타의 두 역에서만 교환된다.', url: 'https://www.keisei.co.jp/keisei/tetudou/skyliner/e-ticket/ko/' },
-  { id: 'vjw', title: 'Visit Japan Web 등록', note: '입국심사와 세관 신고를 미리 등록하고 코드를 저장한다.', url: 'https://services.digital.go.jp/en/visit-japan-web/' },
+  { id: 'vjw', title: 'Visit Japan Web 등록', note: '각자 등록한다. 부산 출발 등록 완료. QR 코드는 캡처해 둔다.', url: 'https://services.digital.go.jp/en/visit-japan-web/' },
   { id: 'suica', title: 'Suica 준비', note: 'Welcome Suica는 남은 돈이 환불되지 않으니 조금씩 충전한다.', url: 'https://www.jreast.co.jp/ko/multi/welcomesuica/welcomesuica.html' },
   { id: 'wifi', title: '포켓 와이파이 예약', done: true, note: '12-18 ~ 12-20. 예약 완료. 김해공항 국제선 1층 3번 출구 옆에서 받고 반납한다(06:00~22:00). 제2터미널에서 만나기 전까지 친구는 쓸 수 없다.', url: 'https://www.wifidosirak.com/' },
   { id: 'pass', title: '여권과 항공권 확인', note: '유효기간, 영문 이름 철자.' },
