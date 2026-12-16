@@ -70,6 +70,7 @@
     }));
   }
   map.on('zoomend', spread);
+  map.on('zoomend', () => map.getContainer().classList.toggle('far', map.getZoom() < 11.5));
 
   function select(li) {
     document.querySelectorAll('.line li.on').forEach((n) => n.classList.remove('on'));
@@ -143,7 +144,9 @@
       }
       li.append(time, rail, cell); list.append(li);
     });
-    const tr = d.trains, box = $('#trains'); box.replaceChildren();
+    const box = $('#trains'); box.replaceChildren();
+    if (d.options) all.push(...renderOptions(d.options, box));
+    const tr = d.trains;
     if (tr) {
       const tb = el('table'), hr = el('tr'), tbody = el('tbody'), th = el('thead');
       tr.head.forEach((h) => { const c = el('th', '', h); c.scope = 'col'; hr.append(c); });
@@ -153,6 +156,31 @@
     }
     bounds = L.latLngBounds(all); spread(); fitDay();
   }
+  // 숙소에서 갈 만한 지역: 지도에 걸리는 시간과 요금을 붙여 보여 준다
+  function renderOptions(o, box) {
+    const from = PLACES.ike.at, pts = [];
+    const ul = el('ul', 'dests');
+    o.list.forEach((x) => {
+      const label = `${x.name} · ${x.mins}분 · ¥${x.fare}`;
+      const m = L.marker(x.at, { title: label, alt: label, icon: L.divIcon({ className: '', html: '<div class="dot"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(layer);
+      m.bindTooltip(`<b>${x.name}</b> ${x.mins}분 · ¥${x.fare}`, { permanent: true, direction: x.dir || 'right', offset: [x.dir === 'left' ? -6 : 6, 0], className: 'dest-tip' });
+      const li = el('li'), b = el('button', 'dest'); b.type = 'button';
+      b.append(el('strong', '', x.name), el('span', 'cost', `${x.mins}분 · ¥${x.fare.toLocaleString()}`), el('span', 'place', `${x.route} → ${x.station}`));
+      if (x.alt) b.append(el('span', 'note', `다른 방법: ${x.alt}`));
+      const go = () => { document.querySelectorAll('.dests .on').forEach((n) => n.classList.remove('on')); b.classList.add('on'); fit(L.latLngBounds([from, x.at]), 15); };
+      b.addEventListener('click', go);
+      m.on('click', () => { go(); b.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
+      const a = el('a', 'map-link', '구글 지도 길찾기'); a.target = '_blank'; a.rel = 'noopener';
+      a.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Ikebukuro Station')}&destination=${x.at.join(',')}&travelmode=transit`;
+      li.append(b, a); ul.append(li); pts.push(x.at);
+    });
+    const all = el('button', 'btn ghost', '지도에서 한눈에 보기'); all.type = 'button';
+    all.addEventListener('click', () => { fit(L.latLngBounds([from, ...pts]), 13); document.querySelector('#map').scrollIntoView({ behavior: motion ? 'smooth' : 'auto' }); });
+    const src = el('a', '', 'Yahoo!路線情報에서 다시 조회'); src.href = o.url; src.target = '_blank'; src.rel = 'noopener';
+    box.append(el('h3', '', o.title), el('p', 'hint', o.note), all, ul, src);
+    return pts;
+  }
+
   DAYS.forEach((d, i) => {
     const b = el('button'); b.type = 'button'; b.append(el('b', '', d.label), ` ${d.dow}`);
     b.addEventListener('click', () => renderDay(i)); $('#days').append(b);
