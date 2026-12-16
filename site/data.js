@@ -13,6 +13,12 @@ window.PLACES = {
   studio:  { name: '해리포터 스튜디오 투어 도쿄', at: [35.745634, 139.645657] },
 };
 
+// 맛집. 좌표와 영업시간은 구글 지도 기준 (2026-12-16 확인). q는 구글 지도 검색어
+window.FOODS = [
+  { id: 'pbk', name: 'PERFECT BEER STAND 이케부쿠로', cat: '술집', at: [35.731307, 139.707703],
+    hours: '매일 11:00~22:00', note: '맥주와 피자 전문, 서서 마시는 가게. IT tower TOKYO 1층', q: 'PERFECT BEER STAND Ikebukuro(PBK)' },
+];
+
 window.LINES = {
   skyliner: { name: '게이세이 스카이라이너', color: '#1c3f94', icon: '🚄' },
   yamanote: { name: 'JR 야마노테선', color: '#7cb518', icon: '🚃' },

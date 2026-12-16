@@ -22,7 +22,7 @@ h1,h2,h3,p,ol,ul{margin:0;padding:0}
 #map .leaflet-tile-pane{filter:saturate(.45) brightness(1.05)}
 #fit{position:absolute;right:12px;top:12px;z-index:800;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px;font-weight:700;box-shadow:0 1px 4px #0002}
 .plan{padding:20px 24px 64px;min-width:0}
-.days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .days button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 0;font-weight:700}
 .days b{font-size:22px;font-variant-numeric:tabular-nums}
 .days button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}

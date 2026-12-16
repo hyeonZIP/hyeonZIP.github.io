@@ -26,7 +26,16 @@
   /* ---------- 지도 ---------- */
   const map = L.map('map', { zoomSnap: 0.25, scrollWheelZoom: true });
   map.attributionControl.setPrefix(false);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  // 지명은 한글을 먼저, 없으면 영어, 그것도 없으면 현지 표기로 보여 준다
+  const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const raster = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM }).addTo(map);
+  const KO = ['coalesce', ['get', 'name:ko'], ['get', 'name_en'], ['get', 'name']];
+  if (L.maplibreGL && window.maplibregl && maplibregl.supported?.() !== false) {
+    fetch('https://tiles.openfreemap.org/styles/liberty').then((r) => r.json()).then((style) => {
+      style.layers.forEach((l) => { const t = l.layout?.['text-field']; if (t && JSON.stringify(t).includes('"name')) l.layout['text-field'] = KO; });
+      L.maplibreGL({ style, attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ' + OSM }).addTo(map);
+    }).catch(raster);
+  } else raster();
   map.setView([35.75, 140.0], 10);
   const layer = L.layerGroup().addTo(map);
   let day = 0, pins = [], bounds = null;
@@ -54,7 +63,8 @@
       if (g) g.pins.push(p); else groups.push({ x: pt.x, y: pt.y, pins: [p] });
     });
     groups.forEach((g) => g.pins.forEach((p, i) => {
-      const nums = g.pins.flatMap((q) => q.text.split('·')).map(Number).sort((x, y) => x - y).join('·');
+      const parts = g.pins.flatMap((q) => q.text.split('·'));
+      const nums = parts.every((x) => /^\d+$/.test(x)) ? parts.map(Number).sort((x, y) => x - y).join('·') : parts.join('·');
       const html = i ? '' : `<div class="pin${g.pins.some((q) => q.on) ? ' on' : ''}">${nums}</div>`;
       p.marker.setIcon(L.divIcon({ className: '', html, iconSize: i ? [0, 0] : null, iconAnchor: [i ? 0 : 14, i ? 0 : 14] }));
     }));
@@ -69,6 +79,7 @@
   }
 
   function renderDay(i) {
+    if (i === DAYS.length) return renderFood();
     day = i; store.set('tokyo.day', i);
     const d = DAYS[i], list = $('#line');
     [...$('#days').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
@@ -146,6 +157,49 @@
     const b = el('button'); b.type = 'button'; b.append(el('b', '', d.label), ` ${d.dow}`);
     b.addEventListener('click', () => renderDay(i)); $('#days').append(b);
   });
+
+  /* ---------- 맛집: 숙소를 기준으로 핀을 찍는다 ---------- */
+  const meters = (a, b) => {
+    const r = Math.PI / 180, dy = (b[0] - a[0]) * r, dx = (b[1] - a[1]) * r * Math.cos(((a[0] + b[0]) / 2) * r);
+    return Math.round(6371000 * Math.hypot(dx, dy));
+  };
+  const gmap = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  function renderFood() {
+    day = DAYS.length; store.set('tokyo.day', day);
+    [...$('#days').children].forEach((b, k) => b.setAttribute('aria-pressed', k === day));
+    $('#day-title').textContent = '맛집 · 숙소 기준';
+    const list = $('#line'); list.replaceChildren(); layer.clearLayers(); pins = []; $('#trains').replaceChildren();
+    const home = PLACES.hotel.at, all = [home];
+    const add = (key, at, text, li, title) => {
+      const m = L.marker(at, { title, alt: title }).addTo(layer);
+      m.on('click', () => { select(li); li.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
+      pins.push({ key, at, text, marker: m, on: false });
+    };
+    const row = (key, at, no, title, tag, place, note, q) => {
+      const li = el('li', 'stop'); li.dataset.key = key;
+      const rail = el('div', 'rail'); rail.append(el('span', 'no', no));
+      const body = el('button', 'body'); body.type = 'button';
+      body.append(el('strong', '', title));
+      if (tag) body.append(el('span', 'tag', tag));
+      body.append(el('span', 'place', place));
+      if (note) body.append(el('span', 'note', note));
+      body.addEventListener('click', () => { select(li); map.setView(at, 17, { animate: motion }); });
+      const cell = el('div'); cell.append(body);
+      const a = el('a', 'map-link', '구글 지도에서 열기'); a.href = gmap(q); a.target = '_blank'; a.rel = 'noopener'; cell.append(a);
+      li.append(el('div', 'time', ''), rail, cell); list.append(li);
+      return li;
+    };
+    const hli = row('hotel', home, '숙', PLACES.hotel.name, '', '모든 거리는 여기서 잰다', '', 'Hotel Metropolitan Tokyo Ikebukuro');
+    add('hotel', home, '숙소', hli, PLACES.hotel.name);
+    FOODS.forEach((f, i) => {
+      const d = meters(home, f.at), walk = Math.max(1, Math.round((d * 1.3) / 80));
+      const li = row(f.id, f.at, i + 1, f.name, f.cat, `숙소에서 직선 ${d}m · 걸어서 약 ${walk}분 (추정)`, [f.hours, f.note].filter(Boolean).join(' · '), f.q);
+      add(f.id, f.at, String(i + 1), li, f.name);
+      all.push(f.at);
+    });
+    bounds = L.latLngBounds(all).pad(0.15); spread(); fitDay();
+  }
+  { const b = el('button'); b.type = 'button'; b.append(el('b', '', '맛집')); b.addEventListener('click', renderFood); $('#days').append(b); }
 
   /* ---------- 정산 ---------- */
   const CATS = { move: '교통', food: '식비', ticket: '티켓', stay: '숙소', etc: '기타' };
@@ -295,7 +349,7 @@
   renderMoney();
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
   const todayIndex = DAYS.findIndex((d) => d.date === today);
-  renderDay(todayIndex >= 0 ? todayIndex : Math.min(Math.max(Number(store.get('tokyo.day', 0)) || 0, 0), DAYS.length - 1));
+  renderDay(todayIndex >= 0 ? todayIndex : Math.min(Math.max(Number(store.get('tokyo.day', 0)) || 0, 0), DAYS.length));
   showTab(readShared() ? 'money' : store.get('tokyo.tab', 'route'));
   addEventListener('resize', () => { if (!$('#view-route').hidden) { map.invalidateSize(); fitDay(); } });
 })();
