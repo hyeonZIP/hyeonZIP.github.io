@@ -14,12 +14,13 @@
   };
 
   /* ---------- 탭 ---------- */
-  const TABS = ['route', 'money', 'todo'];
+  const TABS = ['route', 'plan', 'money', 'todo'];
   function showTab(name) {
     if (!TABS.includes(name)) name = 'route';
     TABS.forEach((t) => { $('#view-' + t).hidden = t !== name; $('#tab-' + t).setAttribute('aria-selected', t === name); });
     store.set('tokyo.tab', name);
     if (name === 'route') { map.invalidateSize(); fitDay(); }
+    if (name === 'plan') { const p = initPlan(); p.map.invalidateSize(); p.reset(); }
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); window.scrollTo(0, 0); }));
 
@@ -28,21 +29,26 @@
   map.attributionControl.setPrefix(false);
   // 지명은 한글을 먼저, 없으면 영어, 그것도 없으면 현지 표기로 보여 준다
   const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-  const raster = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM }).addTo(map);
   const KO = ['coalesce', ['get', 'name:ko'], ['get', 'name_en'], ['get', 'name']];
-  if (L.maplibreGL && window.maplibregl && maplibregl.supported?.() !== false) {
-    fetch('https://tiles.openfreemap.org/styles/liberty').then((r) => r.json()).then((style) => {
+  let styleP = null;
+  function addBase(m) {
+    const raster = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM }).addTo(m);
+    if (!(L.maplibreGL && window.maplibregl && maplibregl.supported?.() !== false)) return raster();
+    styleP ||= fetch('https://tiles.openfreemap.org/styles/liberty').then((r) => r.json()).then((style) => {
       style.layers.forEach((l) => { const t = l.layout?.['text-field']; if (t && JSON.stringify(t).includes('"name')) l.layout['text-field'] = KO; });
-      L.maplibreGL({ style, attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ' + OSM }).addTo(map);
-    }).catch(raster);
-  } else raster();
+      return style;
+    });
+    styleP.then((style) => L.maplibreGL({ style: structuredClone(style), attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ' + OSM }).addTo(m)).catch(raster);
+  }
+  addBase(map);
   map.setView([35.75, 140.0], 10);
   const layer = L.layerGroup().addTo(map);
   let day = 0, pins = [], bounds = null;
 
   const near = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
-  function track(mode, from, to) {
-    const a = PLACES[from].at, b = PLACES[to].at, r = ROUTES[mode];
+  function track(mode, from, to) { return slice(mode, PLACES[from].at, PLACES[to].at); }
+  function slice(mode, a, b) {
+    const r = ROUTES[LINES[mode]?.route || mode];
     if (!r) return [a, b];
     const idx = (p) => r.reduce((best, q, i) => (near(q, p) < near(r[best], p) ? i : best), 0);
     const i = idx(a), j = idx(b);
@@ -145,7 +151,6 @@
       li.append(time, rail, cell); list.append(li);
     });
     const box = $('#trains'); box.replaceChildren();
-    if (d.options) all.push(...renderOptions(d.options, box));
     const tr = d.trains;
     if (tr) {
       const tb = el('table'), hr = el('tr'), tbody = el('tbody'), th = el('thead');
@@ -156,29 +161,63 @@
     }
     bounds = L.latLngBounds(all); spread(); fitDay();
   }
-  // 숙소에서 갈 만한 지역: 지도에 걸리는 시간과 요금을 붙여 보여 준다
-  function renderOptions(o, box) {
-    const from = PLACES.ike.at, pts = [];
-    const ul = el('ul', 'dests');
-    o.list.forEach((x) => {
-      const label = `${x.name} · ${x.mins}분 · ¥${x.fare}`;
-      const m = L.marker(x.at, { title: label, alt: label, icon: L.divIcon({ className: '', html: '<div class="dot"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(layer);
-      m.bindTooltip(`<b>${x.name}</b> ${x.mins}분 · ¥${x.fare}`, { permanent: true, direction: x.dir || 'right', offset: [x.dir === 'left' ? -6 : 6, 0], className: 'dest-tip' });
-      const li = el('li'), b = el('button', 'dest'); b.type = 'button';
-      b.append(el('strong', '', x.name), el('span', 'cost', `${x.mins}분 · ¥${x.fare.toLocaleString()}`), el('span', 'place', `${x.route} → ${x.station}`));
-      if (x.alt) b.append(el('span', 'note', `다른 방법: ${x.alt}`));
-      const go = () => { document.querySelectorAll('.dests .on').forEach((n) => n.classList.remove('on')); b.classList.add('on'); fit(L.latLngBounds([from, x.at]), 15); };
-      b.addEventListener('click', go);
-      m.on('click', () => { go(); b.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
+  /* ---------- 계획: 숙소(이케부쿠로역)에서 각 지역으로 가는 교통편 ---------- */
+  let plan = null;
+  function initPlan() {
+    if (plan) return plan;
+    const m = L.map('map2', { zoomSnap: 0.25, scrollWheelZoom: true });
+    m.attributionControl.setPrefix(false); addBase(m);
+    m.on('zoomend', () => m.getContainer().classList.toggle('far', m.getZoom() < 11.5));
+    const S = PLAN.stations, from = S[PLAN.from].at, home = PLACES.hotel.at, drawn = L.layerGroup().addTo(m);
+    L.marker(home, { title: PLACES.hotel.name, alt: PLACES.hotel.name, zIndexOffset: 1000, icon: L.divIcon({ className: '', html: '<div class="pin on">숙소</div>', iconAnchor: [22, 14] }) }).addTo(m);
+    const everything = [home, ...PLAN.dests.map((d) => S[d.station].at)];
+    const reset = () => { drawn.clearLayers(); document.querySelectorAll('#plan-list .on').forEach((n) => n.classList.remove('on')); m.fitBounds(L.latLngBounds(everything), { padding: [44, 44], animate: motion }); };
+    const draw = (opts) => {
+      drawn.clearLayers(); const pts = [from], stops = new Set();
+      opts.forEach((o) => o.legs.forEach((g) => {
+        const a = S[g.from].at, b = S[g.to].at, walk = g.line === 'walk', ln = LINES[g.line];
+        const p = walk ? [a, b] : slice(g.line, a, b);
+        if (!walk) L.polyline(p, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(drawn);
+        L.polyline(p, walk ? { color: '#44525c', weight: 4, dashArray: '1 8' } : { color: ln.color, weight: 5 }).bindTooltip(ln.name, { sticky: true }).addTo(drawn);
+        pts.push(...p); stops.add(g.from); stops.add(g.to);
+      }));
+      stops.forEach((k) => L.circleMarker(S[k].at, { radius: 5, color: '#10202b', weight: 2, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(S[k].name, { direction: 'top' }).addTo(drawn));
+      m.fitBounds(L.latLngBounds(pts), { padding: [44, 44], maxZoom: 15, animate: motion });
+      if (matchMedia('(max-width:860px)').matches) $('#map2').scrollIntoView({ behavior: motion ? 'smooth' : 'auto' });
+    };
+    const mark = (n) => { document.querySelectorAll('#plan-list .on').forEach((x) => x.classList.remove('on')); n.classList.add('on'); };
+    const list = $('#plan-list');
+    $('#plan-note').textContent = PLAN.note;
+    PLAN.dests.forEach((d) => {
+      const st = S[d.station], mins = Math.min(...d.opts.map((o) => o.mins)), fare = Math.min(...d.opts.map((o) => o.fare));
+      const many = d.opts.length > 1, sum = `${mins}분${many ? '~' : ''} · ¥${fare.toLocaleString()}${many && new Set(d.opts.map((o) => o.fare)).size > 1 ? '~' : ''}`;
+      const card = el('section', 'trip');
+      const head = el('button', 'trip-head'); head.type = 'button';
+      head.append(el('strong', '', d.name), el('span', 'cost', sum), el('span', 'place', `${st.name}에서 내림${d.tag ? ' · ' + d.tag : ''}`));
+      head.addEventListener('click', () => { mark(card); draw(d.opts); });
+      const ul = el('ul', 'opts');
+      d.opts.forEach((o) => {
+        const li = el('li'), b = el('button', 'opt'); b.type = 'button';
+        const chips = el('span', 'chips');
+        o.legs.forEach((g, k) => {
+          if (k) chips.append(el('span', 'via', `${S[g.from].name} ${g.through ? '직통' : g.line === 'walk' ? '하차' : '환승'}`));
+          const c = el('span', 'chip', LINES[g.line].short || LINES[g.line].name); c.style.setProperty('--c', LINES[g.line].color); chips.append(c);
+        });
+        b.append(chips, el('span', 'cost', `${o.mins}분 · ¥${o.fare.toLocaleString()}`), el('span', 'meta', `갈아타기 ${o.transfers}번${o.note ? ' · ' + o.note : ''}`));
+        b.addEventListener('click', () => { mark(b); draw([o]); });
+        li.append(b); ul.append(li);
+      });
       const a = el('a', 'map-link', '구글 지도 길찾기'); a.target = '_blank'; a.rel = 'noopener';
-      a.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Ikebukuro Station')}&destination=${x.at.join(',')}&travelmode=transit`;
-      li.append(b, a); ul.append(li); pts.push(x.at);
+      a.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Ikebukuro Station')}&destination=${st.at.join(',')}&travelmode=transit`;
+      card.append(head, ul, a); list.append(card);
+      const mk = L.marker(st.at, { title: d.name, alt: d.name, icon: L.divIcon({ className: '', html: '<div class="dot"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(m);
+      mk.bindTooltip(`<b>${d.name}</b> ${sum}`, { permanent: true, direction: d.dir || 'right', offset: [d.dir === 'left' ? -6 : 6, 0], className: 'dest-tip' });
+      mk.on('click', () => { mark(card); draw(d.opts); card.scrollIntoView({ block: 'nearest', behavior: motion ? 'smooth' : 'auto' }); });
     });
-    const all = el('button', 'btn ghost', '지도에서 한눈에 보기'); all.type = 'button';
-    all.addEventListener('click', () => { fit(L.latLngBounds([from, ...pts]), 13); document.querySelector('#map').scrollIntoView({ behavior: motion ? 'smooth' : 'auto' }); });
-    const src = el('a', '', 'Yahoo!路線情報에서 다시 조회'); src.href = o.url; src.target = '_blank'; src.rel = 'noopener';
-    box.append(el('h3', '', o.title), el('p', 'hint', o.note), all, ul, src);
-    return pts;
+    const src = el('a', '', 'Yahoo!路線情報에서 다시 조회'); src.href = PLAN.url; src.target = '_blank'; src.rel = 'noopener'; list.append(src);
+    $('#fit2').addEventListener('click', reset);
+    plan = { map: m, reset };
+    return plan;
   }
 
   DAYS.forEach((d, i) => {

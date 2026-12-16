@@ -11,7 +11,8 @@ window.PLACES = {
   hotel:   { name: '호텔 메트로폴리탄 도쿄 이케부쿠로', at: [35.728382, 139.708000] },
   tosh:    { name: '도시마엔역', at: [35.742419, 139.647977] },
   studio:  { name: '해리포터 스튜디오 투어 도쿄', at: [35.745634, 139.645657] },
-  akiba:   { name: '아키하바라역', at: [35.698400, 139.773100] },
+  shibuya: { name: '시부야역 (JR)', at: [35.658500, 139.701400] },
+  parco:   { name: '시부야 파르코', at: [35.662048, 139.698777] },
 };
 
 // 맛집. 좌표와 영업시간은 구글 지도 기준 (2026-12-16 확인). q는 구글 지도 검색어
@@ -22,10 +23,22 @@ window.FOODS = [
 
 window.LINES = {
   skyliner: { name: '게이세이 스카이라이너', color: '#1c3f94', icon: '🚄' },
-  yamanote: { name: 'JR 야마노테선', color: '#7cb518', icon: '🚃' },
+  yamanote: { name: 'JR 야마노테선', short: '야마노테선', color: '#7cb518', icon: '🚃' },
   seibu:    { name: '세이부선', color: '#ef7a00', icon: '🚃' },
   shuttle:  { name: '터미널 무료 셔틀버스', color: '#8a4fbf', icon: '🚌' },
-  walk:     { name: '도보', color: '#6b7680', icon: '🚶' },
+  saikyo:   { name: 'JR 사이쿄선', short: '사이쿄선', color: '#00ac9a', icon: '🚃' },
+  shonan:   { name: 'JR 쇼난신주쿠 라인', short: '쇼난신주쿠 라인', color: '#e8590c', icon: '🚃', route: 'saikyo' },
+  rinkai:   { name: '린카이선', short: '린카이선', color: '#00418e', icon: '🚃' },
+  marunouchi: { name: '도쿄메트로 마루노우치선', short: '마루노우치선', color: '#f62e36', icon: '🚇' },
+  sobu:     { name: 'JR 소부선 (각역정차)', short: '소부선', color: '#e6b800', icon: '🚃' },
+  chuo:     { name: 'JR 주오선 쾌속', short: '주오선 쾌속', color: '#f15a22', icon: '🚃' },
+  fukutoshin: { name: '도쿄메트로 후쿠토신선 (도큐 도요코선 직통)', short: '후쿠토신선', color: '#9c5e31', icon: '🚇' },
+  hibiya:   { name: '도쿄메트로 히비야선', short: '히비야선', color: '#8c979e', icon: '🚇' },
+  oedo:     { name: '도에이 오에도선', short: '오에도선', color: '#b6007a', icon: '🚇' },
+  chiyoda:  { name: '도쿄메트로 지요다선', short: '지요다선', color: '#00a368', icon: '🚇' },
+  ginza:    { name: '도쿄메트로 긴자선', short: '긴자선', color: '#f39700', icon: '🚇' },
+  yurakucho: { name: '도쿄메트로 유라쿠초선', short: '유라쿠초선', color: '#b8964f', icon: '🚇' },
+  walk:     { name: '도보', short: '걷기', color: '#6b7680', icon: '🚶' },
 };
 
 // stop: 머무는 곳, move: 다음 장소까지 이동
@@ -58,31 +71,17 @@ window.DAYS = [
       { stop: 'hotel', time: '15:05', est: true, title: '숙소 체크인',
         note: '체크인은 15:00부터. 짐을 두고 바로 나간다.' },
       { move: 'walk', to: 'ike', mins: '약 3분', est: true },
-      { stop: 'ike', time: '15:40', est: true, title: '야마노테선 탑승', note: '7번 승강장, 우에노·도쿄 방면(외회전). 갈아타지 않고 10정거장.' },
-      { move: 'yamanote', to: 'akiba', mins: '20분', fare: '1인 ¥253' },
-      { stop: 'akiba', time: '16:00', est: true, title: '아키하바라 도착' },
-      { free: true, time: '저녁', title: '아키하바라 구경, 저녁' },
-      { move: 'yamanote', to: 'ike', mins: '20분', fare: '1인 ¥253', note: '우에노·이케부쿠로 방면(내회전)을 탄다.' },
+      { stop: 'ike', time: '15:40', est: true, title: '사이쿄선 탑승', note: 'JR 이케부쿠로역, 신주쿠·시부야 방면. 쾌속이든 각역정차든 시부야에 선다.' },
+      { move: 'saikyo', to: 'shibuya', mins: '10분', fare: '1인 ¥209', note: '후쿠토신선(지하철)도 12분, ¥209.' },
+      { stop: 'shibuya', time: '15:50', est: true, title: '시부야역 도착', note: '하치코 출구로 나간다.' },
+      { move: 'walk', to: 'parco', mins: '하치코 출구에서 약 8분' },
+      { stop: 'parco', time: '16:05', est: true, title: '시부야 파르코', note: '매장 영업 11:00~21:00 (구글 지도, 2026-12-16 확인).' },
+      { free: true, time: '저녁', title: '시부야에서 저녁' },
+      { move: 'walk', to: 'shibuya', mins: '약 8분' },
+      { move: 'saikyo', to: 'ike', mins: '10분', fare: '1인 ¥209', note: '사이쿄선 오미야 방면.' },
       { stop: 'ike', time: '밤', title: '이케부쿠로역 도착', note: '메트로폴리탄 개찰구는 23:00까지만 열린다.' },
       { move: 'walk', to: 'hotel', mins: '개찰구에서 1분' },
     ],
-    // 체크인 뒤 갈 만한 곳. 12-18(금) 16:00 이케부쿠로 출발로 Yahoo!路線情報에서 조회 (2026-12-16), IC카드 1인 운임
-    options: {
-      title: '숙소에서 각 지역까지 (이케부쿠로역 출발)',
-      note: '12-18(금) 16:00 출발 기준, IC카드 1인 운임. 숙소에서 역까지 걷는 시간(약 3~5분)은 빠져 있다.',
-      url: 'https://transit.yahoo.co.jp/',
-      list: [
-        { name: '신주쿠', dir: 'left', station: '신주쿠역', at: [35.690900, 139.700300], mins: 5, fare: 199, route: 'JR 사이쿄선 쾌속, 직통' },
-        { name: '시부야', dir: 'left', station: '시부야역', at: [35.658000, 139.701600], mins: 10, fare: 209, route: 'JR 사이쿄선 쾌속, 직통', alt: '후쿠토신선 급행 12분 ¥209' },
-        { name: '하라주쿠', dir: 'left', station: '하라주쿠역', at: [35.670500, 139.702400], mins: 13, fare: 209, route: 'JR 야마노테선 신주쿠·시부야 방면, 직통' },
-        { name: '긴자', station: '긴자역', at: [35.671700, 139.765000], mins: 19, fare: 209, route: '도쿄메트로 마루노우치선, 직통 (이케부쿠로 시발)' },
-        { name: '아키하바라', station: '아키하바라역', at: [35.698400, 139.773100], mins: 20, fare: 253, route: 'JR 야마노테선 우에노·도쿄 방면, 직통' },
-        { name: '아오야마·오모테산도', dir: 'left', station: '오모테산도역', at: [35.665200, 139.712400], mins: 21, fare: 387, route: 'JR 사이쿄선 → 시부야에서 긴자선 환승', alt: '후쿠토신선으로 메이지진구마에(하라주쿠)까지 ¥209, 거기서 오모테산도 거리를 따라 걷기' },
-        { name: '지유가오카', station: '지유가오카역', at: [35.607600, 139.668800], mins: 22, fare: 389, route: '후쿠토신선 급행(모토마치·추카가이행), 직통' },
-        { name: '롯폰기', station: '롯폰기역', at: [35.664100, 139.731600], mins: 25, fare: 387, route: 'JR 사이쿄선 → 에비스에서 히비야선 환승', alt: '후쿠토신선 → 나카메구로에서 히비야선 28분 ¥252' },
-        { name: '오다이바', station: '도쿄텔레포트역', at: [35.627400, 139.778800], mins: 29, fare: 588, route: 'JR 사이쿄선 쾌속(신키바행), 린카이선으로 직통' },
-      ],
-    },
   },
   {
     date: '2026-12-19', label: '19', dow: '토', title: '해리포터 스튜디오',
@@ -145,3 +144,53 @@ window.TODO = [
   { id: 'pass', title: '여권과 항공권 확인', note: '유효기간, 영문 이름 철자.' },
   { id: 'cash', title: '엔화 현금 조금', note: '교통카드 충전과 현금만 받는 가게에 대비한다.' },
 ];
+
+// 계획 탭: 이케부쿠로역에서 각 지역으로 가는 교통편.
+// 2026-12-18(금) 16:00 출발로 Yahoo!路線情報에서 조회 (2026-12-16). IC카드 1인 운임. 좌표는 OpenStreetMap 역 위치
+window.PLAN = {
+  from: 'ike',
+  note: '이케부쿠로역 출발, 12-18(금) 16:00 기준 (2026-12-16 Yahoo!路線情報 조회). IC카드 1인 운임. 숙소에서 역까지 걷는 3~5분은 빠져 있다.',
+  url: 'https://transit.yahoo.co.jp/',
+  stations: {"ike": {"name": "이케부쿠로", "at": [35.729955, 139.710508]}, "shinjuku": {"name": "신주쿠", "at": [35.69033, 139.699785]}, "shibuya": {"name": "시부야", "at": [35.658713, 139.701637]}, "harajuku": {"name": "하라주쿠", "at": [35.670215, 139.702427]}, "meiji": {"name": "메이지진구마에", "at": [35.668696, 139.704851]}, "ginza": {"name": "긴자", "at": [35.672125, 139.764099]}, "akiba": {"name": "아키하바라", "at": [35.698551, 139.774276]}, "ochanomizu": {"name": "오차노미즈", "at": [35.700087, 139.76455]}, "omotesando": {"name": "오모테산도", "at": [35.66523, 139.712393]}, "jiyugaoka": {"name": "지유가오카", "at": [35.607546, 139.669052]}, "nakameguro": {"name": "나카메구로", "at": [35.64414, 139.698832]}, "ebisu": {"name": "에비스", "at": [35.646708, 139.709427]}, "yoyogi": {"name": "요요기", "at": [35.68376, 139.701839]}, "roppongi": {"name": "롯폰기", "at": [35.663206, 139.731649]}, "osaki": {"name": "오사키", "at": [35.61939, 139.728487]}, "teleport": {"name": "도쿄텔레포트", "at": [35.627091, 139.778084]}, "shinkiba": {"name": "신키바", "at": [35.646067, 139.827125]}},
+  dests: [
+    { name: '신주쿠', station: 'shinjuku', dir: 'left', opts: [
+      { mins: 5, fare: 199, transfers: 0, legs: [{ line: 'saikyo', from: 'ike', to: 'shinjuku' }], note: '쾌속·각역정차 모두' },
+      { mins: 9, fare: 199, transfers: 0, legs: [{ line: 'yamanote', from: 'ike', to: 'shinjuku' }], note: '신주쿠·시부야 방면(내회전)' },
+    ] },
+    { name: '시부야', station: 'shibuya', dir: 'left', tag: '18일 시부야 파르코', opts: [
+      { mins: 10, fare: 209, transfers: 0, legs: [{ line: 'saikyo', from: 'ike', to: 'shibuya' }], note: '쇼난신주쿠 라인도 10분, 같은 요금' },
+      { mins: 12, fare: 209, transfers: 0, legs: [{ line: 'fukutoshin', from: 'ike', to: 'shibuya' }], note: '급행' },
+    ] },
+    { name: '하라주쿠', station: 'harajuku', dir: 'left', opts: [
+      { mins: 13, fare: 209, transfers: 0, legs: [{ line: 'yamanote', from: 'ike', to: 'harajuku' }], note: '신주쿠·시부야 방면(내회전)' },
+      { mins: 17, fare: 209, transfers: 1, legs: [{ line: 'saikyo', from: 'ike', to: 'shinjuku' }, { line: 'yamanote', from: 'shinjuku', to: 'harajuku' }] },
+      { mins: 20, fare: 209, transfers: 0, legs: [{ line: 'fukutoshin', from: 'ike', to: 'meiji' }, { line: 'walk', from: 'meiji', to: 'harajuku' }], note: '메이지진구마에에서 걸어서' },
+    ] },
+    { name: '긴자', station: 'ginza', opts: [
+      { mins: 19, fare: 209, transfers: 0, legs: [{ line: 'marunouchi', from: 'ike', to: 'ginza' }], note: '이케부쿠로 시발이라 앉아 가기 쉽다' },
+    ] },
+    { name: '아키하바라', station: 'akiba', opts: [
+      { mins: 20, fare: 253, transfers: 0, legs: [{ line: 'yamanote', from: 'ike', to: 'akiba' }], note: '우에노·도쿄 방면(외회전)' },
+      { mins: 21, fare: 364, transfers: 1, legs: [{ line: 'marunouchi', from: 'ike', to: 'ochanomizu' }, { line: 'sobu', from: 'ochanomizu', to: 'akiba' }] },
+      { mins: 25, fare: 253, transfers: 2, legs: [{ line: 'saikyo', from: 'ike', to: 'shinjuku' }, { line: 'chuo', from: 'shinjuku', to: 'ochanomizu' }, { line: 'sobu', from: 'ochanomizu', to: 'akiba' }] },
+    ] },
+    { name: '아오야마·오모테산도', station: 'omotesando', dir: 'left', opts: [
+      { mins: 21, fare: 209, transfers: 1, legs: [{ line: 'fukutoshin', from: 'ike', to: 'meiji' }, { line: 'chiyoda', from: 'meiji', to: 'omotesando' }], note: '가장 싸다' },
+      { mins: 21, fare: 387, transfers: 1, legs: [{ line: 'saikyo', from: 'ike', to: 'shibuya' }, { line: 'ginza', from: 'shibuya', to: 'omotesando' }], note: '시부야에서 한조몬선을 타도 같다' },
+    ] },
+    { name: '지유가오카', station: 'jiyugaoka', opts: [
+      { mins: 22, fare: 389, transfers: 0, legs: [{ line: 'fukutoshin', from: 'ike', to: 'jiyugaoka' }], note: '급행 모토마치·추카가이행, 갈아타지 않는다' },
+      { mins: 31, fare: 389, transfers: 0, legs: [{ line: 'fukutoshin', from: 'ike', to: 'jiyugaoka' }], note: '각역정차' },
+    ] },
+    { name: '롯폰기', station: 'roppongi', opts: [
+      { mins: 25, fare: 387, transfers: 1, legs: [{ line: 'saikyo', from: 'ike', to: 'ebisu' }, { line: 'hibiya', from: 'ebisu', to: 'roppongi' }] },
+      { mins: 27, fare: 377, transfers: 1, legs: [{ line: 'yamanote', from: 'ike', to: 'yoyogi' }, { line: 'oedo', from: 'yoyogi', to: 'roppongi' }] },
+      { mins: 28, fare: 252, transfers: 1, legs: [{ line: 'fukutoshin', from: 'ike', to: 'nakameguro' }, { line: 'hibiya', from: 'nakameguro', to: 'roppongi' }], note: '가장 싸다' },
+    ] },
+    { name: '오다이바', station: 'teleport', opts: [
+      { mins: 29, fare: 588, transfers: 0, legs: [{ line: 'saikyo', from: 'ike', to: 'osaki' }, { line: 'rinkai', from: 'osaki', to: 'teleport', through: true }], note: '사이쿄선 쾌속 신키바행이 린카이선으로 직통' },
+      { mins: 33, fare: 588, transfers: 1, legs: [{ line: 'shonan', from: 'ike', to: 'osaki' }, { line: 'rinkai', from: 'osaki', to: 'teleport' }] },
+      { mins: 48, fare: 524, transfers: 1, legs: [{ line: 'yurakucho', from: 'ike', to: 'shinkiba' }, { line: 'rinkai', from: 'shinkiba', to: 'teleport' }] },
+    ] },
+  ],
+};
