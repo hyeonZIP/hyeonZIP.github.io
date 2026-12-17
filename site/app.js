@@ -14,13 +14,14 @@
   };
 
   /* ---------- 탭 ---------- */
-  const TABS = ['route', 'plan', 'money', 'todo'];
+  const TABS = ['route', 'plan', 'air', 'money', 'todo'];
   function showTab(name) {
     if (!TABS.includes(name)) name = 'route';
     TABS.forEach((t) => { $('#view-' + t).hidden = t !== name; $('#tab-' + t).setAttribute('aria-selected', t === name); });
     store.set('tokyo.tab', name);
     if (name === 'route') { map.invalidateSize(); fitDay(); }
     if (name === 'plan') { const p = initPlan(); p.map.invalidateSize(); p.reset(); }
+    if (name === 'air') { const a = initAir(); a.map.invalidateSize(); a.render(); }
   }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { showTab(b.dataset.tab); window.scrollTo(0, 0); }));
 
@@ -218,6 +219,57 @@
     $('#fit2').addEventListener('click', reset);
     plan = { map: m, reset };
     return plan;
+  }
+
+  /* ---------- 공항: 나리타 T1·T2 도착층과 역의 시설 ---------- */
+  let air = null;
+  function initAir() {
+    if (air) return air;
+    const A = AIRPORT, m = L.map('map3', { zoomSnap: 0.25, scrollWheelZoom: true, maxZoom: 20 });
+    m.attributionControl.setPrefix(false); addBase(m);
+    const layer3 = L.layerGroup().addTo(m), marks = new Map();
+    const st = { t: store.get('tokyo.air.t', 'T1'), f: store.get('tokyo.air.f', '1F'), off: new Set(store.get('tokyo.air.off', [])) };
+    if (!A.terminals[st.t]) st.t = 'T1'; if (!A.floors[st.f]) st.f = '1F';
+    const seg = (box, items, cur, onPick) => { box.replaceChildren(); items.forEach(([k, label]) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', k === cur); b.addEventListener('click', () => onPick(k)); box.append(b); }); };
+    const icon = (c, on) => L.divIcon({ className: '', html: `<div class="poi${on ? ' on' : ''}" style="--c:${A.cats[c].color}">${A.cats[c].icon}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+    function render() {
+      const T = A.terminals[st.t];
+      store.set('tokyo.air.t', st.t); store.set('tokyo.air.f', st.f); store.set('tokyo.air.off', [...st.off]);
+      seg($('#air-t'), Object.entries(A.terminals).map(([k, v]) => [k, `${v.name} · ${v.who}`]), st.t, (k) => { st.t = k; render(); });
+      seg($('#air-f'), Object.entries(A.floors), st.f, (k) => { st.f = k; render(); });
+      const ol = $('#air-steps'); ol.replaceChildren(...T.steps.map((x) => el('li', '', x)));
+      const link = $('#air-official'); link.href = `https://www.narita-airport.jp/ko/map/?zoom=18&lat=${T.center[0]}&lng=${T.center[1]}&building=${T.building}&floor=${st.f}`;
+      link.textContent = `공식 실내 지도에서 ${T.name} ${A.floors[st.f].split(' ')[0]} 보기`;
+      const here = A.pois.filter((p) => p.t === st.t && p.f === st.f);
+      const chips = $('#air-cats'); chips.replaceChildren();
+      Object.entries(A.cats).forEach(([c, v]) => {
+        const n = here.filter((p) => p.c === c).length; if (!n) return;
+        const b = el('button', 'cat', `${v.icon} ${v.label} ${n}`); b.type = 'button'; b.setAttribute('aria-pressed', !st.off.has(c));
+        b.addEventListener('click', () => { st.off.has(c) ? st.off.delete(c) : st.off.add(c); render(); }); chips.append(b);
+      });
+      layer3.clearLayers(); marks.clear();
+      const list = $('#air-list'); list.replaceChildren();
+      const shown = here.filter((p) => !st.off.has(p.c));
+      Object.keys(A.cats).forEach((c) => {
+        const rows = shown.filter((p) => p.c === c); if (!rows.length) return;
+        const ul = el('ul', 'poi-list');
+        rows.forEach((p) => {
+          const mk = L.marker(p.at, { title: p.name, alt: p.name, icon: icon(c) }).bindTooltip(p.name + (p.note ? ` · ${p.note}` : ''), { direction: 'top', offset: [0, -12] }).addTo(layer3);
+          const b = el('button', 'poi-row'); b.type = 'button';
+          b.append(el('span', 'poi-ic', A.cats[c].icon), el('span', '', p.name)); if (p.note) b.append(el('small', '', p.note));
+          const pick = () => { document.querySelectorAll('.poi-row.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); marks.forEach((v, k) => k.setIcon(icon(v, k === mk))); m.setView(p.at, 19, { animate: motion }); mk.openTooltip(); if (matchMedia('(max-width:860px)').matches) $('#map3').scrollIntoView({ behavior: motion ? 'smooth' : 'auto' }); };
+          b.addEventListener('click', pick); mk.on('click', () => { pick(); b.scrollIntoView({ block: 'nearest', behavior: motion ? 'smooth' : 'auto' }); });
+          marks.set(mk, c); const li = el('li'); li.append(b); ul.append(li);
+        });
+        list.append(el('h3', '', A.cats[c].label), ul);
+      });
+      const pts = (shown.length ? shown : here).map((p) => p.at);
+      if (pts.length) m.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 18.5, animate: false }); else m.setView(T.center, 17.5);
+    }
+    $('#air-note').textContent = A.note;
+    $('#fit3').addEventListener('click', render);
+    air = { map: m, render };
+    return air;
   }
 
   DAYS.forEach((d, i) => {
