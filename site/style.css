@@ -177,3 +177,5 @@ form .check{display:flex;align-items:center;gap:8px;font-size:16px}
 .cat.area[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 #food-head:not(:empty){margin:4px 0 10px}
 .body.food .menu{display:block;font-size:14px}
+.food-pop .links{display:flex;flex-wrap:wrap;gap:4px 10px}
+.food-pop .links a{white-space:nowrap}

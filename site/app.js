@@ -324,7 +324,11 @@
       [f.hours, f.reserve, f.queue, f.note].filter(Boolean).forEach((x) => c.append(el('span', 'sub', x)));
       const links = el('span', 'links');
       if (f.tabelog) links.append(link('', `타베로그${f.score ? ' ' + f.score : ''}`, f.tabelog));
-      if (f.yt) links.append(link('', '유튜브', f.yt));
+      (f.kr || []).forEach((k) => {
+        const d = (k.date || '').slice(0, 7).replace('-', '.');
+        const a = link('', `${k.type === 'yt' ? '유튜브' : '블로그'}${d ? ' ' + d : ''}`, k.url);
+        a.title = `${k.title}${k.author ? ' · ' + k.author : ''}`; links.append(a);
+      });
       if (f.url) links.append(link('', '공식 메뉴', f.url));
       links.append(link('', '구글 지도', gmap(f.q)));
       c.append(links);
