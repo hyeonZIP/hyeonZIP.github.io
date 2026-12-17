@@ -329,12 +329,12 @@
         const a = link('', `${k.type === 'yt' ? '유튜브' : '블로그'}${d ? ' ' + d : ''}`, k.url);
         a.title = `${k.title}${k.author ? ' · ' + k.author : ''}`; links.append(a);
       });
-      if (f.url) links.append(link('', '공식 메뉴', f.url));
+      if (f.url) links.append(link('', '공식 정보', f.url));
       links.append(link('', '구글 지도', gmap(f.q)));
       c.append(links);
       return c;
     };
-    if (area === 'all' || area === 'ike') {
+    if (area === 'all' || area === 'ike' || area === 'hotel') {
       const home = PLACES.hotel.at;
       const m = L.marker(home, { title: PLACES.hotel.name, alt: PLACES.hotel.name }).addTo(layer);
       pins.push({ key: 'hotel', at: home, text: '숙소', marker: m, on: false }); all.push(home);
