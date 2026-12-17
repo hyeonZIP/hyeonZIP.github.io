@@ -301,8 +301,17 @@
       const b = el('button', 'cat area', `${v.name} ${n}`); b.type = 'button'; b.setAttribute('aria-pressed', k === area);
       b.addEventListener('click', () => { store.set('tokyo.food.area', k); renderFood(); }); chips.append(b);
     });
-    box.append(chips, el('p', 'hint', FOOD_NOTE));
-    const shown = FOODS.filter((f) => area === 'all' || f.area === area);
+    const KINDS = { all: '모든 종류', sushi: '🍣 초밥', meal: '🍜 식사', snack: '🍰 간식' };
+    const kindOf = (f) => (f.sushi ? 'sushi' : /간식/.test(f.meal || '') ? 'snack' : 'meal');
+    let kind = store.get('tokyo.food.kind', 'all'); if (!KINDS[kind]) kind = 'all';
+    const kinds = el('div', 'cats'); kinds.setAttribute('role', 'group'); kinds.setAttribute('aria-label', '종류 고르기');
+    Object.entries(KINDS).forEach(([k, v]) => {
+      const n = FOODS.filter((f) => (area === 'all' || f.area === area) && (k === 'all' || kindOf(f) === k)).length;
+      const b = el('button', 'cat area', `${v} ${n}`); b.type = 'button'; b.setAttribute('aria-pressed', k === kind);
+      b.addEventListener('click', () => { store.set('tokyo.food.kind', k); renderFood(); }); kinds.append(b);
+    });
+    box.append(chips, kinds, el('p', 'hint', FOOD_NOTE));
+    const shown = FOODS.filter((f) => (area === 'all' || f.area === area) && (kind === 'all' || kindOf(f) === kind));
     const all = [];
     const link = (cls, text, href) => { const a = el('a', cls, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
     const card = (f) => {
@@ -348,6 +357,8 @@
       pins.push({ key: f.id, at: f.at, text: String(i + 1), marker: m, on: false });
       all.push(f.at);
     });
+    if (!shown.length) list.append(el('li', 'free', '이 조건에 맞는 곳이 없습니다.'));
+    if (!all.length) all.push(PLACES[area === 'all' ? 'hotel' : FOOD_AREAS[area].from].at);
     bounds = L.latLngBounds(all).pad(0.15); spread(); fitDay();
   }
   { const b = el('button'); b.type = 'button'; b.append(el('b', '', '맛집')); b.addEventListener('click', renderFood); $('#days').append(b); }
