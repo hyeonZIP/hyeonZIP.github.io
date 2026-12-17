@@ -162,3 +162,18 @@ form .check{display:flex;align-items:center;gap:8px;font-size:16px}
 .poi-row small{grid-column:2;color:var(--sub);font-size:13px}
 .poi-row.on{background:#fff7d6}
 #air-list h3{font-size:15px;margin:16px 0 0}
+.food-pop{display:grid;gap:2px;font-size:14px;line-height:1.45}
+.food-pop strong{font-size:15px}
+.food-pop .ja{color:var(--sub);font-size:12px}
+.food-pop .kind{font-weight:700;color:#a3142a;font-size:13px}
+.food-pop ul{margin:4px 0;padding-left:18px}
+.food-pop .price{font-weight:700}
+.food-pop .sub{color:var(--sub);font-size:13px}
+.food-pop .links{display:flex;gap:10px;margin-top:4px;font-size:13px}
+.leaflet-popup-content .food-pop .links a{color:#1c5d99}
+.body.food .food-pop{gap:1px}
+.links.map-link{display:flex;gap:12px}
+.cat.area[aria-pressed=false]{opacity:1;text-decoration:none}
+.cat.area[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#food-head:not(:empty){margin:4px 0 10px}
+.body.food .menu{display:block;font-size:14px}

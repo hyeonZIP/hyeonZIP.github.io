@@ -18,10 +18,1094 @@ window.PLACES = {
   parco:   { name: '시부야 파르코', at: [35.662048, 139.698777] },
 };
 
-// 맛집. 좌표와 영업시간은 구글 지도 기준 (2026-12-16 확인). q는 구글 지도 검색어
+// 맛집. 타베로그 가게 페이지 지도 좌표와 메뉴·후기, 광고가 아닌 개인 유튜브 영상을 근거로 2026-12-17에 골랐다.
+// 예약해야만 들어가는 곳은 뺐다. q는 구글 지도 검색어
+window.FOOD_AREAS = {
+  ike: { name: '이케부쿠로', from: 'ike' },
+  shibuya: { name: '시부야', from: 'shibuya' },
+  harajuku: { name: '하라주쿠', from: 'harajuku' },
+  shinjuku: { name: '신주쿠', from: 'shinjuku' },
+  ginza: { name: '긴자', from: 'ginza' },
+  tosh: { name: '도시마엔', from: 'tosh' },
+};
+window.FOOD_NOTE = '핀이나 목록을 누르면 대표 메뉴와 가격이 뜹니다. 가격은 타베로그 메뉴와 최근 후기 기준(2026-12-17 확인)이라 조금 다를 수 있습니다. 예약 없이 들어가는 곳만 골랐습니다.';
 window.FOODS = [
-  { id: 'pbk', name: 'PERFECT BEER STAND 이케부쿠로', cat: '술집', at: [35.731307, 139.707703],
-    hours: '매일 11:00~22:00', note: '맥주와 피자 전문, 서서 마시는 가게. IT tower TOKYO 1층', q: 'PERFECT BEER STAND Ikebukuro(PBK)' },
+ {
+  "id": "pbk",
+  "area": "ike",
+  "name": "PERFECT BEER STAND 이케부쿠로",
+  "cat": "술집",
+  "meal": "술",
+  "menu": [
+   "크래프트 맥주",
+   "피자"
+  ],
+  "price": null,
+  "hours": "매일 11:00~22:00",
+  "reserve": null,
+  "queue": null,
+  "note": "서서 마시는 가게. IT tower TOKYO 1층 (직접 고른 곳, 가격 미확인)",
+  "at": [
+   35.731307,
+   139.707703
+  ],
+  "tabelog": null,
+  "score": null,
+  "yt": null,
+  "q": "PERFECT BEER STAND Ikebukuro(PBK)"
+ },
+ {
+  "id": "hakushaku",
+  "area": "ike",
+  "name": "코히 센몬칸 하쿠샤쿠 북쪽출구점",
+  "ja": "珈琲専門館 伯爵 池袋北口店",
+  "cat": "쇼와 레트로 킷사텐",
+  "meal": "아침·점심",
+  "menu": [
+   "모닝A 세트 (토스트·샐러드·삶은 달걀) ¥800",
+   "나폴리탄 세트 ¥1,350",
+   "새우 도리아 세트 ¥1,350"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "월~토 08:00~23:45",
+  "reserve": "예약 불가",
+  "queue": "100석",
+  "at": [
+   35.731763,
+   139.711163
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13022885/",
+  "score": 3.56,
+  "yt": "https://www.youtube.com/watch?v=azQmM91SfE4",
+  "q": "珈琲専門館 伯爵 池袋北口店",
+  "note": "19일 아침 후보"
+ },
+ {
+  "id": "mutekiya",
+  "area": "ike",
+  "name": "무테키야",
+  "ja": "無敵家",
+  "cat": "돈코츠 쇼유 라멘",
+  "meal": "저녁·야식",
+  "menu": [
+   "무테키야 라멘 니쿠타마 ¥1,550",
+   "차슈멘 ¥1,550",
+   "겐코츠멘 ¥1,050"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "10:30~03:30",
+  "reserve": "예약 불가 · 현금만",
+  "queue": "줄로 유명. 금요일 19시에 대기 없었다는 후기, 밤늦게는 한산",
+  "at": [
+   35.726913,
+   139.711665
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13003927/",
+  "score": 3.59,
+  "yt": "https://www.youtube.com/watch?v=pwoH90QGrYM",
+  "q": "無敵家 池袋"
+ },
+ {
+  "id": "hanada",
+  "area": "ike",
+  "name": "멘도코로 하나다 이케부쿠로점",
+  "ja": "麺処 花田 池袋店",
+  "cat": "미소 라멘",
+  "meal": "점심·저녁",
+  "menu": [
+   "매운 미소 차슈멘 (아지타마) ¥1,450",
+   "미소 차슈멘 ¥1,400"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "매일 11:00~22:30",
+  "reserve": "예약 불가 · 식권기 현금만",
+  "queue": "줄이 끊이지 않는 가게. 카운터 16석",
+  "at": [
+   35.729298,
+   139.715574
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13109890/",
+  "score": 3.73,
+  "yt": "https://www.youtube.com/watch?v=mqwKWlIikFA",
+  "q": "麺処 花田 池袋店"
+ },
+ {
+  "id": "anpuku",
+  "area": "ike",
+  "name": "안푸쿠 이케부쿠로점",
+  "ja": "あんぷく 池袋店",
+  "cat": "창작 우동·이자카야",
+  "meal": "저녁·술",
+  "menu": [
+   "카르보나라 우동 ¥1,590",
+   "안푸쿠 세트 (술 포함) ¥1,380"
+  ],
+  "price": "1인 ¥1,600~3,000",
+  "hours": "월~토 11:00~15:00, 17:00~23:00 (L.O. 22:00)",
+  "reserve": "예약 없이 들어갈 수 있다",
+  "at": [
+   35.73244,
+   139.708997
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13097934/",
+  "score": 3.61,
+  "yt": "https://www.youtube.com/watch?v=Ruhsymnf96o",
+  "q": "あんぷく 池袋店"
+ },
+ {
+  "id": "kogumaya",
+  "area": "ike",
+  "name": "대중 야키니쿠 코구마야 서쪽출구 본점",
+  "ja": "大衆焼肉コグマヤ 池袋西口本店",
+  "cat": "야키니쿠·호르몬",
+  "meal": "저녁·술",
+  "menu": [
+   "코구마 갈비 ¥649",
+   "우설 ¥605",
+   "하라미 ¥495",
+   "징기스칸 ¥429"
+  ],
+  "price": "1인 ¥3,000~5,000",
+  "hours": "금 15:00~23:00 · 토 12:00~23:00 (L.O. 22:00)",
+  "reserve": "예약 없이 들어갈 수 있다",
+  "queue": "개점부터 붐빈다는 후기",
+  "at": [
+   35.731414,
+   139.709535
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13209169/",
+  "score": 3.48,
+  "yt": "https://www.youtube.com/watch?v=0ztUkz-0PQw",
+  "q": "大衆焼肉コグマヤ 池袋西口本店"
+ },
+ {
+  "id": "daikichi",
+  "area": "ike",
+  "name": "돈카츠 다이키치",
+  "ja": "とんかつ 大吉",
+  "cat": "돈카츠",
+  "meal": "점심·저녁",
+  "menu": [
+   "돈카츠 정식 ¥1,300",
+   "특 로스·히레 반반 정식 ¥2,800",
+   "우메오로시 히레카츠 ¥1,450"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "매일 10:00~22:00 (L.O. 21:30)",
+  "reserve": "예약 없이 들어갈 수 있다",
+  "queue": "평일 점심 대기 없음 후기",
+  "at": [
+   35.730872,
+   139.71007
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13125799/",
+  "score": 3.47,
+  "yt": "https://www.youtube.com/watch?v=9Aa2M5LLRDc",
+  "q": "とんかつ 大吉 池袋 ホープセンター",
+  "note": "역 서쪽 출구 호프센터 지하 1층"
+ },
+ {
+  "id": "momobukuro",
+  "area": "ike",
+  "name": "밤 파르페 모모부쿠로",
+  "ja": "夜パフェ専門店 モモブクロ",
+  "cat": "파르페",
+  "meal": "간식·야식",
+  "menu": [
+   "시즌 파르페 ¥2,580",
+   "콩가루 라테 ¥550"
+  ],
+  "price": "1인 ¥2,000~3,000",
+  "hours": "금 17:00~01:00 · 토 15:00~01:00 (L.O. 00:30)",
+  "reserve": "19시 이후는 예약 없이 입장",
+  "queue": "자주 만석. 번호표 받고 30~40분 기다렸다는 후기",
+  "at": [
+   35.732907,
+   139.710023
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13235689/",
+  "score": 3.58,
+  "yt": "https://www.youtube.com/watch?v=t4CK15nXbnM",
+  "q": "夜パフェ専門店 モモブクロ 池袋"
+ },
+ {
+  "id": "mitsuwa",
+  "area": "ike",
+  "name": "미츠와 베이커리",
+  "ja": "みつわベーカリー",
+  "cat": "빵집 (테이크아웃)",
+  "meal": "간식·아침",
+  "menu": [
+   "카레빵 ¥280",
+   "달걀 샌드 ¥356",
+   "앙도넛 ¥270"
+  ],
+  "price": "1인 ¥1,000 이하",
+  "hours": "월~토 08:00~24:00 · 일 09:00~24:00",
+  "reserve": "예약 불가",
+  "at": [
+   35.733069,
+   139.706872
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1305/A130501/13029802/",
+  "score": 3.64,
+  "yt": "https://www.youtube.com/watch?v=0vQl0EnZN8Y",
+  "q": "みつわベーカリー 池袋",
+  "note": "20일 이른 아침용으로 전날 사 둘 만하다"
+ },
+ {
+  "id": "samurai",
+  "area": "shibuya",
+  "name": "이에케 라멘 사무라이 시부야 본점",
+  "ja": "横浜家系らーめん侍 渋谷本店",
+  "cat": "이에케이 라멘",
+  "meal": "점심·저녁",
+  "menu": [
+   "돈코츠쇼유 라멘 ¥1,000",
+   "전부 올린 라멘 ¥1,350",
+   "공깃밥 중 ¥200"
+  ],
+  "price": "1인 ¥1,000~1,500",
+  "hours": "매일 11:00~21:00 (L.O. 20:45)",
+  "reserve": "예약 불가 · 식권제, 현금만",
+  "queue": "평일 19시대 5분 정도 대기 후기",
+  "at": [
+   35.658783,
+   139.699113
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13262063/",
+  "score": 3.65,
+  "yt": "https://www.youtube.com/watch?v=0I5d9CvYjZs",
+  "q": "横浜家系らーめん侍 渋谷本店"
+ },
+ {
+  "id": "oniyanma",
+  "area": "shibuya",
+  "name": "오니얀마 시부야 파르코점",
+  "ja": "おにやんま 渋谷パルコ店",
+  "cat": "사누키 우동",
+  "meal": "점심·저녁·간식",
+  "menu": [
+   "토리텐 붓카케 우동 ¥560",
+   "디럭스 ¥980 (곱빼기 ¥1,260)"
+  ],
+  "price": "1인 ¥600~1,300",
+  "hours": "월~금 11:00~21:00 · 토·일 ~21:30",
+  "reserve": "예약 불가",
+  "at": [
+   35.662142,
+   139.698811
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13241218/",
+  "score": 3.54,
+  "yt": "https://www.youtube.com/watch?v=_2lrpFapLwE",
+  "q": "おにやんま 渋谷パルコ店",
+  "note": "닌텐도 TOKYO와 같은 파르코 지하 1층"
+ },
+ {
+  "id": "toritake",
+  "area": "shibuya",
+  "name": "토리타케 총본점",
+  "ja": "鳥竹 総本店",
+  "cat": "야키토리·이자카야",
+  "meal": "점심·저녁·술",
+  "menu": [
+   "야키토리동 ¥1,200",
+   "꼬치 1개 ¥300~350",
+   "맥주 큰 병 ¥800~820"
+  ],
+  "price": "1인 ¥2,000~3,000 (술 마시면 ~¥5,000)",
+  "hours": "매일 12:00~23:00 (L.O. 22:00)",
+  "reserve": "예약은 5명 이상만. 2명은 그냥 들어간다",
+  "queue": "128석",
+  "at": [
+   35.65804,
+   139.698982
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13001702/",
+  "score": 3.49,
+  "yt": "https://www.youtube.com/watch?v=Ls1mFp3Mo88",
+  "q": "鳥竹 総本店 渋谷"
+ },
+ {
+  "id": "genkatsu",
+  "area": "shibuya",
+  "name": "시부야 돈카츠 겐카츠",
+  "ja": "渋谷 とんかつ げんかつ",
+  "cat": "돈카츠",
+  "meal": "점심·저녁",
+  "menu": [
+   "로스카츠 정식 130g ¥2,500",
+   "특상 로스카츠 정식 ¥3,300",
+   "히레카츠 정식 150g ¥3,200"
+  ],
+  "price": "1인 ¥2,500~3,500",
+  "hours": "평일 11:30~15:00, 17:30~22:00 (L.O. 21:30)",
+  "reserve": "예약 불가",
+  "queue": "9석뿐이라 붐빌 수 있다",
+  "at": [
+   35.659083,
+   139.699284
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13257081/",
+  "score": 3.45,
+  "yt": "https://www.youtube.com/watch?v=9hgjCF7d0Fg",
+  "q": "渋谷 とんかつ げんかつ"
+ },
+ {
+  "id": "kiwamiya",
+  "area": "shibuya",
+  "name": "키와미야 시부야 파르코점",
+  "ja": "極味や 渋谷パルコ店",
+  "cat": "함바그",
+  "meal": "점심·저녁",
+  "menu": [
+   "함바그 M 160g ¥1,550",
+   "세트 +¥450 (밥·국·샐러드 리필, 아이스크림)"
+  ],
+  "price": "1인 ¥2,000~3,000",
+  "hours": "평일 11:30~23:00 (접수 21:00까지)",
+  "reserve": "예약 불가, 줄 선 순서",
+  "queue": "늘 줄이 있다. 30분~2시간. 둘 다 와야 줄을 설 수 있다",
+  "at": [
+   35.661952,
+   139.698873
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13241227/",
+  "score": 3.31,
+  "yt": "https://www.youtube.com/watch?v=BHKGceBgvJE",
+  "q": "極味や 渋谷パルコ店",
+  "note": "파르코 지하 1층"
+ },
+ {
+  "id": "kenick",
+  "area": "shibuya",
+  "name": "케닉 카레",
+  "ja": "ケニックカレー",
+  "cat": "키마 카레",
+  "meal": "점심·저녁",
+  "menu": [
+   "케닉 카레 × 루로우판 ¥1,600",
+   "케닉 카레 × 마파 키마 ¥1,800",
+   "라씨 ¥500"
+  ],
+  "price": "1인 ¥1,600~2,300 (저녁엔 음료 1잔 필수)",
+  "hours": "화~금 11:30~15:00, 18:00~21:00 · 월요일 휴무",
+  "reserve": "예약 불가",
+  "queue": "평일 19시 넘으면 대기 없음 후기",
+  "at": [
+   35.661127,
+   139.698313
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13245082/",
+  "score": 3.67,
+  "yt": "https://www.youtube.com/watch?v=oKtHzifbYHM",
+  "q": "ケニックカレー 渋谷"
+ },
+ {
+  "id": "hatou",
+  "area": "shibuya",
+  "name": "사테이 하토우",
+  "ja": "茶亭 羽當",
+  "cat": "킷사텐·디저트",
+  "meal": "간식",
+  "menu": [
+   "블렌드 커피 약 ¥1,000",
+   "카푸치노 ¥1,200",
+   "시폰 케이크 ¥750"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "11:00~23:00 (L.O. 22:00)",
+  "reserve": "예약 불가",
+  "queue": "50석",
+  "at": [
+   35.660471,
+   139.702784
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13001169/",
+  "score": 3.76,
+  "yt": "https://www.youtube.com/watch?v=qUJx6U8obwU",
+  "q": "茶亭 羽當 渋谷"
+ },
+ {
+  "id": "miyashita",
+  "area": "shibuya",
+  "name": "미야시타 카페 +소프트크림",
+  "ja": "MIYASHITA CAFE +softcream",
+  "cat": "소프트크림",
+  "meal": "간식",
+  "menu": [
+   "피스타치오 소프트 ¥760",
+   "크레이프 소프트(베리) ¥1,760"
+  ],
+  "price": "1인 ¥500~1,800",
+  "hours": "11:00~21:00",
+  "reserve": "예약 불가",
+  "queue": "저녁에 몇 명 줄 서는 정도",
+  "at": [
+   35.660695,
+   139.701671
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1303/A130301/13248368/",
+  "score": 3.46,
+  "q": "MIYASHITA CAFE softcream 渋谷"
+ },
+ {
+  "id": "menchirashi",
+  "area": "harajuku",
+  "name": "멘치라시",
+  "ja": "麺散",
+  "cat": "사누키 우동",
+  "meal": "점심·저녁",
+  "menu": [
+   "카르보나라 가마타마 우동 ¥1,000",
+   "명란 토핑 +¥200"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "매일 11:30~22:00 (L.O. 21:30)",
+  "reserve": "예약 불가 · 현금 안 받음 (카드·Suica만)",
+  "queue": "주말엔 1시간 가까이 줄. 금요일 저녁은 덜하다",
+  "at": [
+   35.666507,
+   139.7051
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130601/13225567/",
+  "score": 3.57,
+  "yt": "https://www.youtube.com/shorts/PD4Mv9txqgE",
+  "q": "麺散 原宿"
+ },
+ {
+  "id": "gyozaro",
+  "area": "harajuku",
+  "name": "하라주쿠 교자로",
+  "ja": "原宿餃子樓",
+  "cat": "교자",
+  "meal": "저녁·술",
+  "menu": [
+   "군만두 6개 ¥395",
+   "물만두 6개 ¥395",
+   "시소 교자 ¥440",
+   "밥 (국 포함) ¥340"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "매일 11:30~22:00",
+  "reserve": "예약 불가 · 현금만",
+  "queue": "줄 서는 가게",
+  "at": [
+   35.667511,
+   139.70611
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130601/13001284/",
+  "score": 3.49,
+  "yt": "https://www.youtube.com/watch?v=Y4gH8h2Cot0",
+  "q": "原宿餃子樓"
+ },
+ {
+  "id": "jangara",
+  "area": "harajuku",
+  "name": "규슈 장가라 라멘 하라주쿠점",
+  "ja": "九州じゃんがららあめん 原宿店",
+  "cat": "돈코츠 라멘",
+  "meal": "점심·저녁",
+  "menu": [
+   "코본샨 ¥980",
+   "아지타마 ¥1,010",
+   "젠부이리 (전부 올림) ¥1,590"
+  ],
+  "price": "1인 ¥1,000~1,600",
+  "hours": "매일 ~22:00",
+  "reserve": "예약 불가",
+  "at": [
+   35.669593,
+   139.70341
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130601/13001244/",
+  "score": 3.49,
+  "yt": "https://www.youtube.com/watch?v=bjL0stuUwr0",
+  "q": "九州じゃんがららあめん 原宿店"
+ },
+ {
+  "id": "maisen",
+  "area": "harajuku",
+  "name": "돈카츠 마이센 아오야마 본점",
+  "ja": "とんかつ まい泉 青山本店",
+  "cat": "돈카츠",
+  "meal": "점심·저녁",
+  "menu": [
+   "차미톤 로스카츠 정식 ¥1,990",
+   "흑돼지 가츠주 ¥2,180",
+   "흑돼지 로스카츠 정식 ¥3,900"
+  ],
+  "price": "1인 ¥2,000~4,000",
+  "hours": "매일 11:00~22:00 (L.O. 21:00)",
+  "reserve": "예약 없이 들어갈 수 있다",
+  "queue": "20분쯤 기다렸다는 후기. 큰 가게",
+  "at": [
+   35.667933,
+   139.711546
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130602/13001850/",
+  "score": 3.43,
+  "yt": "https://www.youtube.com/watch?v=J9h3M7lswTo",
+  "q": "とんかつ まい泉 青山本店",
+  "note": "오모테산도역 A2 출구 3분"
+ },
+ {
+  "id": "initial",
+  "area": "harajuku",
+  "name": "이니셜 오모테산도",
+  "ja": "INITIAL 表参道",
+  "cat": "파르페",
+  "meal": "간식",
+  "menu": [
+   "딸기·초콜릿 파르페 ¥2,600",
+   "딸기·말차 파르페 ¥2,600",
+   "젤라토 싱글 ¥480"
+  ],
+  "price": "1인 ¥500~2,600",
+  "hours": "평일 12:00~22:00 (L.O. 21:15)",
+  "reserve": "예약 불가",
+  "at": [
+   35.666127,
+   139.704499
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130601/13233470/",
+  "score": 3.59,
+  "yt": "https://www.youtube.com/shorts/r98Z06wgmVg",
+  "q": "INITIAL 表参道"
+ },
+ {
+  "id": "littlebakery",
+  "area": "harajuku",
+  "name": "더 리틀 베이커리 도쿄",
+  "ja": "The Little BAKERY Tokyo",
+  "cat": "베이커리 카페",
+  "meal": "간식",
+  "menu": [
+   "크로플 ¥594",
+   "빵푸딩 위드 베리 ¥540",
+   "마르게리타 피자 ¥700"
+  ],
+  "price": "1인 ¥600~1,500",
+  "hours": "09:00~21:00 · 목요일 휴무",
+  "reserve": "예약 불가",
+  "at": [
+   35.66642,
+   139.705062
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130601/13254959/",
+  "score": 3.55,
+  "yt": "https://www.youtube.com/watch?v=edyQxxn7OTo",
+  "q": "The Little BAKERY Tokyo"
+ },
+ {
+  "id": "marion",
+  "area": "harajuku",
+  "name": "마리온 크레페 다케시타도리점",
+  "ja": "マリオンクレープ 原宿竹下通り店",
+  "cat": "크레페",
+  "meal": "간식",
+  "menu": [
+   "스노스노 스트로베리 ¥800 (겨울 한정)",
+   "마론 너츠 몽블랑 ¥830"
+  ],
+  "price": "1인 ¥1,000 미만",
+  "hours": "10:00~21:00",
+  "reserve": "예약 불가",
+  "queue": "평일 낮 8명 대기 후기",
+  "at": [
+   35.67127,
+   139.704907
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1306/A130601/13088711/",
+  "score": 3.11,
+  "yt": "https://www.youtube.com/watch?v=UP5sXQn22TY",
+  "q": "マリオンクレープ 原宿竹下通り店",
+  "note": "1977년 다케시타도리 원조 크레페"
+ },
+ {
+  "id": "fuunji",
+  "area": "shinjuku",
+  "name": "후운지 신주쿠 본점",
+  "ja": "風雲児 新宿本店",
+  "cat": "츠케멘",
+  "meal": "점심·저녁",
+  "menu": [
+   "츠케멘 ¥1,000 (곱빼기 무료)",
+   "특제 츠케멘 ¥1,200",
+   "특제 라멘 ¥1,150"
+  ],
+  "price": "1인 ¥1,000~1,400",
+  "hours": "11:00~15:00, 17:00~21:00 · 정기휴일 없음",
+  "reserve": "예약 불가",
+  "queue": "줄 서는 가게. 21:00에 닫아 19:30 전후 도착 권장",
+  "at": [
+   35.686843,
+   139.696648
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13044091/",
+  "score": 3.76,
+  "yt": "https://www.youtube.com/watch?v=5iB0LRsuoPs",
+  "q": "風雲児 新宿本店"
+ },
+ {
+  "id": "sasamoto",
+  "area": "shinjuku",
+  "name": "사사모토 (오모이데요코초)",
+  "ja": "ささもと 新宿店",
+  "cat": "꼬치·모츠야키",
+  "meal": "저녁·술",
+  "menu": [
+   "꼬치 ¥260~300 (카시라·탄·하츠)",
+   "쿠시니코미(조림) ¥260",
+   "그날의 추천 모둠"
+  ],
+  "price": "1인 ¥3,000~5,000",
+  "hours": "월~토 15:30~23:00 (L.O. 22:30) · 일요일 휴무",
+  "reserve": "예약 불가",
+  "queue": "18석. 금요일 19시 전 15~20분 대기 후기. 메뉴판 없이 거의 맡김",
+  "at": [
+   35.69296,
+   139.69953
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13000779/",
+  "score": 3.71,
+  "yt": "https://www.youtube.com/watch?v=Ym4vrkUHVyg",
+  "q": "ささもと 新宿 思い出横丁"
+ },
+ {
+  "id": "tonchinkan",
+  "area": "shinjuku",
+  "name": "돈친칸",
+  "ja": "豚珍館",
+  "cat": "돈카츠",
+  "meal": "점심·저녁",
+  "menu": [
+   "돈카츠 정식 ¥1,230 (밥·된장국 리필)",
+   "로스카츠(상) ¥1,380",
+   "믹스 프라이 ¥1,480"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "월~금 11:00~15:00, 17:00~21:30 · 토 17:00~22:00 · 일·공휴일 휴무",
+  "reserve": "예약 불가",
+  "queue": "회전이 빠르다. 저녁 마감이 일러 일찍 간다",
+  "at": [
+   35.689571,
+   139.696788
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13000809/",
+  "score": 3.49,
+  "yt": "https://www.youtube.com/watch?v=3ul_bUY0984",
+  "q": "豚珍館 新宿"
+ },
+ {
+  "id": "jiro-shinjuku",
+  "area": "shinjuku",
+  "name": "라멘 지로 신주쿠 오타키바시도리점",
+  "ja": "ラーメン二郎 新宿小滝橋通り店",
+  "cat": "라멘 (지로)",
+  "meal": "저녁·야식",
+  "menu": [
+   "라멘 ¥1,000",
+   "부타이리 라멘 ¥1,400",
+   "츠케멘 ¥1,200"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "월~토 11:00~23:00 (L.O. 22:30) · 일 ~22:00",
+  "reserve": "예약 불가",
+  "queue": "20시 이후엔 대기 없음 후기. 토핑은 식권 낼 때 말한다",
+  "at": [
+   35.696361,
+   139.698324
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13001044/",
+  "score": 3.64,
+  "yt": "https://www.youtube.com/watch?v=W1y6MwUjwL0",
+  "q": "ラーメン二郎 新宿小滝橋通り店"
+ },
+ {
+  "id": "gifuya",
+  "area": "shinjuku",
+  "name": "기후야 (오모이데요코초)",
+  "ja": "岐阜屋",
+  "cat": "중화요리·술",
+  "meal": "저녁·술·야식",
+  "menu": [
+   "볶음밥 ¥700",
+   "목이버섯 달걀볶음 ¥700",
+   "군만두 ¥450",
+   "라멘 ¥550"
+  ],
+  "price": "1인 ¥1,000~3,000",
+  "hours": "09:00~01:00",
+  "reserve": "예약 불가",
+  "queue": "카운터석이라 회전이 빠르다",
+  "at": [
+   35.693278,
+   139.699545
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13000757/",
+  "score": 3.49,
+  "yt": "https://www.youtube.com/watch?v=GtN-ILPjQSw",
+  "q": "岐阜屋 新宿 思い出横丁"
+ },
+ {
+  "id": "ikedaya",
+  "area": "shinjuku",
+  "name": "차노 이케다야",
+  "ja": "茶の池田や",
+  "cat": "말차 소프트크림",
+  "meal": "간식",
+  "menu": [
+   "말차 소프트 ¥350",
+   "진한 말차 소프트 ¥500",
+   "말차 후부키 ¥400"
+  ],
+  "price": "1인 ¥350~500",
+  "hours": "10:00~22:00",
+  "reserve": "예약 불가",
+  "queue": "대기 짧은 편",
+  "at": [
+   35.690419,
+   139.698766
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13049584/",
+  "score": 3.7,
+  "q": "茶の池田や 新宿"
+ },
+ {
+  "id": "juniibun",
+  "area": "shinjuku",
+  "name": "주니분 베이커리 신주쿠점",
+  "ja": "ジュウニブンベーカリー 新宿店",
+  "cat": "베이커리",
+  "meal": "간식·다음 날 아침",
+  "menu": [
+   "주니분 크림빵 ¥324",
+   "크루아상 ¥346"
+  ],
+  "price": "1인 ¥1,000 미만",
+  "hours": "월~토 10:00~20:30 · 게이오 백화점 휴무일 따름",
+  "reserve": "예약 불가",
+  "at": [
+   35.690783,
+   139.699582
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1304/A130401/13220673/",
+  "score": 3.75,
+  "yt": "https://www.youtube.com/watch?v=bj99agMGiWA",
+  "q": "ジュウニブンベーカリー 新宿店"
+ },
+ {
+  "id": "hashigo",
+  "area": "ginza",
+  "name": "시나멘 하시고 본점",
+  "ja": "支那麺 はしご 本店",
+  "cat": "탄탄멘·라멘",
+  "meal": "저녁",
+  "menu": [
+   "파이코 탄탄멘 (돼지갈비 커틀릿) ¥1,200"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "토요일은 11:00~21:00까지",
+  "reserve": "예약 불가",
+  "queue": "인기 시간대엔 가게 안에서 대기. 토요일은 21시 마감이라 일찍 간다",
+  "at": [
+   35.67162,
+   139.76146
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130101/13092185/",
+  "score": 3.7,
+  "yt": "https://www.youtube.com/watch?v=QmUHviJks2g",
+  "q": "支那麺 はしご 本店 銀座"
+ },
+ {
+  "id": "bairin",
+  "area": "ginza",
+  "name": "긴자 바이린 본점",
+  "ja": "銀座 梅林 本店",
+  "cat": "돈카츠·카츠동",
+  "meal": "점심·저녁",
+  "menu": [
+   "스페셜 카츠동 ¥2,400",
+   "로스카츠 정식 ¥3,800"
+  ],
+  "price": "1인 ¥2,000~4,000",
+  "hours": "매일 11:30~21:00 (L.O. 20:00)",
+  "reserve": "예약 불가",
+  "queue": "17:30에 이미 줄이 있었다는 후기. L.O. 20:00",
+  "at": [
+   35.66958,
+   139.76268
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130101/13261638/",
+  "score": 3.54,
+  "yt": "https://www.youtube.com/watch?v=Qrpk96zHXCQ",
+  "q": "銀座 梅林 本店"
+ },
+ {
+  "id": "hangetsu",
+  "area": "ginza",
+  "name": "스파이시 카리 하우스 긴자 한게츠",
+  "ja": "スパイシーカリーハウス 銀座半月",
+  "cat": "스파이스 카레",
+  "meal": "점심·저녁",
+  "menu": [
+   "카레 두 가지 모둠 (치킨+그날의 카레) ¥1,300"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "월~토 11:00~22:00",
+  "reserve": "예약 불가 · 식권제",
+  "queue": "작은 카운터 가게",
+  "at": [
+   35.67127,
+   139.76126
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130101/13246897/",
+  "score": 3.74,
+  "yt": "https://www.youtube.com/watch?v=pyg7Xv2pc54",
+  "q": "スパイシーカリーハウス 銀座半月"
+ },
+ {
+  "id": "donton",
+  "area": "ginza",
+  "name": "모츠야키 돈톤 (유라쿠초 고가 밑)",
+  "ja": "もつやき 登運とん",
+  "cat": "모츠야키·이자카야",
+  "meal": "저녁·술",
+  "menu": [
+   "꼬치 1개 약 ¥210 (2개부터)",
+   "생홉피"
+  ],
+  "price": "1인 ¥3,000~5,000",
+  "hours": "토·일 12:00~22:00",
+  "reserve": "예약 불가",
+  "queue": "좁아서 합석이 많다. 금방 들어간다는 후기",
+  "at": [
+   35.67296,
+   139.76078
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130102/13012733/",
+  "score": 3.49,
+  "yt": "https://www.youtube.com/watch?v=bBtngCo3ooA",
+  "q": "もつやき 登運とん 有楽町"
+ },
+ {
+  "id": "lion",
+  "area": "ginza",
+  "name": "비어홀 라이온 긴자 7초메점",
+  "ja": "ビヤホールライオン 銀座七丁目店",
+  "cat": "비어홀",
+  "meal": "저녁·술",
+  "menu": [
+   "삿포로 생맥주 ¥700~",
+   "소시지 3종 모둠 ¥2,080",
+   "치킨 가라아게 4개 ¥1,300"
+  ],
+  "price": "1인 ¥3,000~6,000",
+  "hours": "토 11:30~22:30 (L.O. 22:00) · 연중무휴",
+  "reserve": "1층 비어홀은 예약 불가 (그냥 들어간다)",
+  "at": [
+   35.66921,
+   139.76317
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130101/13060180/",
+  "score": 3.65,
+  "yt": "https://www.youtube.com/watch?v=a73G70XtVEM",
+  "q": "ビヤホールライオン 銀座七丁目店"
+ },
+ {
+  "id": "juichibo",
+  "area": "ginza",
+  "name": "주이치보 커피점",
+  "ja": "十一房珈琲店",
+  "cat": "킷사텐·디저트",
+  "meal": "간식",
+  "menu": [
+   "카페 모카 ¥1,070",
+   "가토 쇼콜라 ¥650",
+   "커피 ¥930~"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "매일 11:00~21:30",
+  "reserve": "예약 불가",
+  "at": [
+   35.67489,
+   139.76576
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130101/13007721/",
+  "score": 3.75,
+  "yt": "https://www.youtube.com/watch?v=yY_Liu6gqVk",
+  "q": "十一房珈琲店 銀座"
+ },
+ {
+  "id": "ginger",
+  "area": "ginza",
+  "name": "긴자노 진저 본점",
+  "ja": "銀座のジンジャー 銀座本店",
+  "cat": "빙수·생강 디저트",
+  "meal": "간식",
+  "menu": [
+   "계절 빙수 ¥2,000",
+   "밤 빙수 ¥2,750",
+   "생강 디저트 ¥1,650"
+  ],
+  "price": "1인 ¥2,000~3,000",
+  "hours": "매일 11:00~20:00",
+  "reserve": "그냥 방문 (전화 예약 없음)",
+  "queue": "바로 들어갔다는 후기",
+  "at": [
+   35.67513,
+   139.76702
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1301/A130101/13143693/",
+  "score": 3.7,
+  "yt": "https://www.youtube.com/watch?v=ewA4WcKnRKQ",
+  "q": "銀座のジンジャー 銀座本店"
+ },
+ {
+  "id": "giantstep",
+  "area": "tosh",
+  "name": "더 자이언트 스텝",
+  "ja": "THE GIANT STEP",
+  "cat": "수제 햄버거",
+  "meal": "점심",
+  "menu": [
+   "베이컨 치즈버거 ¥1,380",
+   "버거 대부분 ¥1,300부터"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "토·일 11:00~20:00 (L.O. 19:30) · 월·화 휴무",
+  "reserve": "예약 없이 입장 (토·일 16시 이후만 좌석 예약 받음)",
+  "at": [
+   35.7408,
+   139.64898
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1321/A132102/13208032/",
+  "score": 3.52,
+  "q": "THE GIANT STEP 豊島園"
+ },
+ {
+  "id": "111",
+  "area": "tosh",
+  "name": "이치이치이치 (111)",
+  "ja": "111",
+  "cat": "탄탄멘",
+  "meal": "점심",
+  "menu": [
+   "탄탄멘 ¥1,100",
+   "국물 없는 탄탄멘 ¥1,000",
+   "아부치동 ¥1,000"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "11:30~14:30, 17:30~21:30 · 수요일 휴무",
+  "reserve": "예약 가능하지만 필수 아님",
+  "queue": "13석. 11:30 오픈 직후 권장",
+  "at": [
+   35.74095,
+   139.6492
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1321/A132102/13267549/",
+  "score": 3.44,
+  "yt": "https://www.youtube.com/watch?v=pQoSZd1Y-wk",
+  "q": "111 豊島園 担々麺"
+ },
+ {
+  "id": "inosho",
+  "area": "tosh",
+  "name": "노우사이멘 이노쇼 (네리마역)",
+  "ja": "濃菜麺 井の庄",
+  "cat": "라멘·츠케멘",
+  "meal": "점심",
+  "menu": [
+   "노우사이멘 ¥780 (야채 곱빼기 ¥850)",
+   "매운 노우사이멘 ¥880",
+   "노우사이 츠케멘 ¥820"
+  ],
+  "price": "1인 ¥1,000~2,000",
+  "hours": "10:00~16:30, 17:30~23:00 · 연중무휴",
+  "reserve": "예약 불가",
+  "at": [
+   35.73749,
+   139.65227
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1321/A132102/13094245/",
+  "score": 3.62,
+  "yt": "https://www.youtube.com/watch?v=IZmp-ykSCAE",
+  "q": "濃菜麺 井の庄 練馬",
+  "note": "네리마역 서쪽 출구 1분. 도시마엔에서 세이부선 한 정거장"
+ },
+ {
+  "id": "mitaya",
+  "area": "tosh",
+  "name": "라멘 미타야 (네리마역)",
+  "ja": "ラーメン見田家",
+  "cat": "이에케이 라멘",
+  "meal": "점심",
+  "menu": [
+   "라멘 보통 ¥850, 중 ¥950",
+   "공깃밥 무료"
+  ],
+  "price": "1인 ¥1,000 안팎",
+  "hours": "화~토 09:00~01:00",
+  "reserve": "예약 불가",
+  "queue": "서서 먹는 가게라 회전이 빠르다",
+  "at": [
+   35.73733,
+   139.65369
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1321/A132102/13249447/",
+  "score": 3.58,
+  "yt": "https://www.youtube.com/watch?v=zBN5mijhYQk",
+  "q": "ラーメン見田家 練馬",
+  "note": "네리마역 A2 출구 1분"
+ },
+ {
+  "id": "yoiyoi",
+  "area": "tosh",
+  "name": "젤라테리아 요이요이",
+  "ja": "Gelateria YoiYoi",
+  "cat": "젤라토",
+  "meal": "간식",
+  "menu": [
+   "젤라토 컵 ¥500",
+   "3가지 맛 ¥1,100"
+  ],
+  "price": "1인 ¥1,000 이하",
+  "hours": "토 12:00~01:00 · 화요일 휴무",
+  "reserve": "예약 불가",
+  "at": [
+   35.74278,
+   139.64924
+  ],
+  "tabelog": "https://tabelog.com/tokyo/A1321/A132102/13263234/",
+  "score": 3.4,
+  "q": "ジェラテリア ヨイヨイ 豊島園",
+  "note": "투어 끝나고 역 가는 길"
+ },
+ {
+  "id": "studio-food",
+  "area": "tosh",
+  "name": "스튜디오 안 식당 (참고)",
+  "ja": "Food Hall · Backlot Café · Butterbeer Bar",
+  "cat": "스튜디오 내부",
+  "meal": "점심·간식",
+  "menu": [
+   "버터비어 ¥1,280 (텀블러 포함)",
+   "치즈버거 ¥1,700 · 피시앤칩스 ¥1,800",
+   "백롯 카페 로스트비프 플레이트 ¥3,200"
+  ],
+  "price": "식사 1인 ¥2,000~3,800",
+  "hours": "재입장 불가라 안에서 먹으려면 투어 중에",
+  "reserve": "예약 없음",
+  "queue": "밖에서 점심 먹고 안에서는 버터비어·간식만 추천",
+  "at": [
+   35.745634,
+   139.645657
+  ],
+  "url": "https://www.wbstudiotour.jp/the-experience/fooddrink/",
+  "q": "Warner Bros. Studio Tour Tokyo"
+ }
 ];
 
 window.LINES = {

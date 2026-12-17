@@ -151,6 +151,7 @@
       }
       li.append(time, rail, cell); list.append(li);
     });
+    $('#food-head').replaceChildren();
     const box = $('#trains'); box.replaceChildren();
     const tr = d.trains;
     if (tr) {
@@ -286,34 +287,65 @@
   function renderFood() {
     day = DAYS.length; store.set('tokyo.day', day);
     [...$('#days').children].forEach((b, k) => b.setAttribute('aria-pressed', k === day));
-    $('#day-title').textContent = '맛집 · 숙소 기준';
-    const list = $('#line'); list.replaceChildren(); layer.clearLayers(); pins = []; $('#trains').replaceChildren();
-    const home = PLACES.hotel.at, all = [home];
-    const add = (key, at, text, li, title) => {
-      const m = L.marker(at, { title, alt: title }).addTo(layer);
-      m.on('click', () => { select(li); li.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
-      pins.push({ key, at, text, marker: m, on: false });
+    $('#day-title').textContent = '맛집 · 동선 근처';
+    const list = $('#line'); list.replaceChildren(); layer.clearLayers(); pins = [];
+    let area = store.get('tokyo.food.area', 'all');
+    if (area !== 'all' && !FOOD_AREAS[area]) area = 'all';
+    // 지역 고르기
+    $('#trains').replaceChildren();
+    const box = $('#food-head'); box.replaceChildren();
+    const chips = el('div', 'cats'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', '지역 고르기');
+    [['all', { name: '전체' }], ...Object.entries(FOOD_AREAS)].forEach(([k, v]) => {
+      const n = k === 'all' ? FOODS.length : FOODS.filter((f) => f.area === k).length;
+      if (!n) return;
+      const b = el('button', 'cat area', `${v.name} ${n}`); b.type = 'button'; b.setAttribute('aria-pressed', k === area);
+      b.addEventListener('click', () => { store.set('tokyo.food.area', k); renderFood(); }); chips.append(b);
+    });
+    box.append(chips, el('p', 'hint', FOOD_NOTE));
+    const shown = FOODS.filter((f) => area === 'all' || f.area === area);
+    const all = [];
+    const link = (cls, text, href) => { const a = el('a', cls, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+    const card = (f) => {
+      const c = el('div', 'food-pop');
+      c.append(el('strong', '', f.name));
+      if (f.ja) c.append(el('span', 'ja', f.ja));
+      c.append(el('span', 'kind', [f.cat, f.meal].filter(Boolean).join(' · ')));
+      if (f.menu?.length) { const ul = el('ul'); f.menu.forEach((m) => ul.append(el('li', '', m))); c.append(ul); }
+      if (f.price) c.append(el('span', 'price', f.price));
+      [f.hours, f.reserve, f.queue, f.note].filter(Boolean).forEach((x) => c.append(el('span', 'sub', x)));
+      const links = el('span', 'links');
+      if (f.tabelog) links.append(link('', `타베로그${f.score ? ' ' + f.score : ''}`, f.tabelog));
+      if (f.yt) links.append(link('', '유튜브', f.yt));
+      if (f.url) links.append(link('', '공식 메뉴', f.url));
+      links.append(link('', '구글 지도', gmap(f.q)));
+      c.append(links);
+      return c;
     };
-    const row = (key, at, no, title, tag, place, note, q) => {
-      const li = el('li', 'stop'); li.dataset.key = key;
-      const rail = el('div', 'rail'); rail.append(el('span', 'no', no));
-      const body = el('button', 'body'); body.type = 'button';
-      body.append(el('strong', '', title));
-      if (tag) body.append(el('span', 'tag', tag));
-      body.append(el('span', 'place', place));
-      if (note) body.append(el('span', 'note', note));
-      body.addEventListener('click', () => { select(li); map.setView(at, 17, { animate: motion }); });
+    if (area === 'all' || area === 'ike') {
+      const home = PLACES.hotel.at;
+      const m = L.marker(home, { title: PLACES.hotel.name, alt: PLACES.hotel.name }).addTo(layer);
+      pins.push({ key: 'hotel', at: home, text: '숙소', marker: m, on: false }); all.push(home);
+    }
+    shown.forEach((f, i) => {
+      const A = FOOD_AREAS[f.area], base = PLACES[A.from].at;
+      const d = meters(base, f.at), walk = Math.max(1, Math.round((d * 1.3) / 80));
+      const li = el('li', 'stop'); li.dataset.key = f.id;
+      const rail = el('div', 'rail'); rail.append(el('span', 'no', i + 1));
+      const body = el('button', 'body food'); body.type = 'button';
+      const pop = card(f);
+      body.append(pop.cloneNode(true));
+      body.querySelector('.links')?.remove();
+      const ul = body.querySelector('ul'); if (ul) ul.replaceWith(el('span', 'menu', f.menu.join(' · ')));
+      body.append(el('span', 'place', `${A.name} · ${PLACES[A.from].name}에서 직선 ${d}m, 걸어서 약 ${walk}분 (추정)`));
       const cell = el('div'); cell.append(body);
-      const a = el('a', 'map-link', '구글 지도에서 열기'); a.href = gmap(q); a.target = '_blank'; a.rel = 'noopener'; cell.append(a);
+      const links = pop.querySelector('.links').cloneNode(true); links.className = 'links map-link'; cell.append(links);
       li.append(el('div', 'time', ''), rail, cell); list.append(li);
-      return li;
-    };
-    const hli = row('hotel', home, '숙', PLACES.hotel.name, '', '모든 거리는 여기서 잰다', '', 'Hotel Metropolitan Tokyo Ikebukuro');
-    add('hotel', home, '숙소', hli, PLACES.hotel.name);
-    FOODS.forEach((f, i) => {
-      const d = meters(home, f.at), walk = Math.max(1, Math.round((d * 1.3) / 80));
-      const li = row(f.id, f.at, i + 1, f.name, f.cat, `숙소에서 직선 ${d}m · 걸어서 약 ${walk}분 (추정)`, [f.hours, f.note].filter(Boolean).join(' · '), f.q);
-      add(f.id, f.at, String(i + 1), li, f.name);
+      const m = L.marker(f.at, { title: f.name, alt: f.name }).addTo(layer);
+      m.bindPopup(pop, { maxWidth: 280, autoPanPadding: [24, 24] });
+      m.bindTooltip(`${f.name} · ${f.price || f.cat}`, { direction: 'top', offset: [0, -14] });
+      m.on('click', () => { select(li); li.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' }); });
+      body.addEventListener('click', () => { select(li); map.setView(f.at, 17, { animate: motion }); m.openPopup(); });
+      pins.push({ key: f.id, at: f.at, text: String(i + 1), marker: m, on: false });
       all.push(f.at);
     });
     bounds = L.latLngBounds(all).pad(0.15); spread(); fitDay();
