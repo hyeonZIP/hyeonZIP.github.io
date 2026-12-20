@@ -389,6 +389,8 @@
   const seeds = SEED.map((s) => clean(s));
   // 저장된 기본 항목 중 직접 고치지 않은 것(at 0)은 data.js의 최신 값을 쓴다
   let items = load(store.get(KEY, null))?.map((x) => (x.at ? x : seeds.find((s) => s.id === x.id) || x)) || seeds;
+  // 나중에 data.js에 추가된 기본 항목도 보이게 한다
+  items = [...items, ...seeds.filter((s) => !items.some((x) => x.id === s.id))];
   let rate = Number(store.get('tokyo.rate', 820)) || 820;
   const save = () => { if (!store.set(KEY, items)) toast('저장하지 못했습니다. 비공개 모드인지 확인해 주세요.'); };
   const live = () => items.filter((x) => !x.gone).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time) || a.id.localeCompare(b.id));

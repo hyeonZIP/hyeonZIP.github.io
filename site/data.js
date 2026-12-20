@@ -3044,11 +3044,18 @@ window.DAYS = [
 window.SEED = [
   { id: 's1', date: '2026-12-18', time: '13:50', cat: 'move', title: '스카이라이너 왕복권 2장 (¥9,000, 카드 청구액)', amount: 76385, cur: 'KRW', payer: 'busan', paid: true },
   { id: 's2', date: '2026-12-18', time: '14:46', cat: 'move', title: '야마노테선 닛포리 → 이케부쿠로', amount: 418, cur: 'JPY', payer: 'each' },
-  { id: 's3', date: '2026-12-18', time: '15:05', cat: 'stay', title: '숙소 2박 (예약가 약 65만 원)', amount: 650000, cur: 'KRW', payer: 'busan' },
-  { id: 's4', date: '2026-12-18', time: '15:06', cat: 'stay', title: '숙박세', amount: 800, cur: 'JPY', payer: 'busan' },
+  { id: 's3', date: '2026-12-18', time: '15:05', cat: 'stay', title: '호텔 숙박비', amount: 240000, cur: 'KRW', payer: 'incheon', paid: true },
+  { id: 's4', date: '2026-12-18', time: '15:06', cat: 'stay', title: '호텔 수수료', amount: 800, cur: 'JPY', payer: 'incheon', paid: true },
+  { id: 's9', date: '2026-12-18', time: '15:07', cat: 'food', title: '호텔 조식', amount: 7000, cur: 'JPY', payer: 'incheon', paid: true },
+  { id: 's10', date: '2026-12-18', time: '19:00', cat: 'food', title: '저녁 ¥8,500 중 부산 출발 몫 (¥7,000 내고 거스름돈 ¥500 받음)', amount: 6500, cur: 'JPY', payer: 'busan', paid: true },
+  { id: 's11', date: '2026-12-18', time: '19:01', cat: 'food', title: '저녁 ¥8,500 중 인천 출발 몫', amount: 2000, cur: 'JPY', payer: 'incheon', paid: true },
+  { id: 's12', date: '2026-12-18', time: '21:00', cat: 'food', title: '편의점', amount: 1517, cur: 'JPY', payer: 'incheon', paid: true },
   { id: 's5', date: '2026-12-19', time: '11:30', cat: 'move', title: '세이부선 이케부쿠로 → 도시마엔', amount: 414, cur: 'JPY', payer: 'each' },
   { id: 's6', date: '2026-12-19', time: '12:30', cat: 'ticket', title: '해리포터 스튜디오 2장 (¥14,600, 카드 청구액)', amount: 122996, cur: 'KRW', payer: 'busan', paid: true },
+  { id: 's13', date: '2026-12-19', time: '14:00', cat: 'food', title: '버터맥주', amount: 3160, cur: 'JPY', payer: 'incheon', paid: true },
   { id: 's7', date: '2026-12-19', time: '16:30', cat: 'move', title: '세이부선 도시마엔 → 이케부쿠로', amount: 414, cur: 'JPY', payer: 'each' },
+  { id: 's14', date: '2026-12-19', time: '17:00', cat: 'food', title: '점저', amount: 4500, cur: 'JPY', payer: 'busan', paid: true },
+  { id: 's15', date: '2026-12-19', time: '20:00', cat: 'food', title: '야키토리', amount: 3500, cur: 'JPY', payer: 'incheon', paid: true },
   { id: 's8', date: '2026-12-20', time: '06:56', cat: 'move', title: '야마노테선 이케부쿠로 → 닛포리', amount: 418, cur: 'JPY', payer: 'each' },
 ];
 
