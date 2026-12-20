@@ -387,8 +387,8 @@
   }
   const load = (a) => (Array.isArray(a) ? a.map(clean).filter(Boolean) : null);
   const seeds = SEED.map((s) => clean(s));
-  // 저장된 기본 항목 중 직접 고치지 않은 것(at 0)은 data.js의 최신 값을 쓴다
-  let items = load(store.get(KEY, null))?.map((x) => (x.at ? x : seeds.find((s) => s.id === x.id) || x)) || seeds;
+  // 저장된 기본 항목 중 직접 고치지 않은 것(at 0)은 data.js의 최신 값을 쓰고, data.js에서 빠진 것은 지운다
+  let items = load(store.get(KEY, null))?.map((x) => (x.at ? x : seeds.find((s) => s.id === x.id))).filter(Boolean) || seeds;
   // 나중에 data.js에 추가된 기본 항목도 보이게 한다
   items = [...items, ...seeds.filter((s) => !items.some((x) => x.id === s.id))];
   let rate = Number(store.get('tokyo.rate', 820)) || 820;
